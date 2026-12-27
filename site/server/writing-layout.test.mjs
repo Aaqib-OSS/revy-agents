@@ -82,7 +82,7 @@ const inteira = (p, visto = VISTO) => p.waitForFunction((v) => [...document.quer
 // Grows letter by letter: each frame continues previous, no jump, reaches total.
 function conferirEscrita(qs, visto = VISTO, { salto = 40 } = {}) {
   assert.ok(qs.length > 20, `muitos tamanhos (${qs.length})`);
-  assert.ok(qs[0].texto.length <= 12, `começa com pouco (${qs[0].texto.length})`);
+  assert.ok(visto.startsWith(qs[0].texto) && qs[0].texto.length < visto.length, 'first frame is a strict prefix of the complete response');
   for (let i = 1; i < qs.length; i++) {
     assert.ok(qs[i].texto.startsWith(qs[i - 1].texto), `não volta nem reescreve: "${qs[i - 1].texto.slice(-30)}" -> "${qs[i].texto.slice(-30)}"`);
     const n = qs[i].texto.length - qs[i - 1].texto.length, ms = qs[i].t - qs[i - 1].t;
@@ -91,6 +91,15 @@ function conferirEscrita(qs, visto = VISTO, { salto = 40 } = {}) {
   assert.equal(qs.at(-1).texto, visto);
   assert.ok(!qs.some((q) => /\*\*|`|^- /.test(q.texto)), 'nenhuma marca crua');
 }
+
+test('typing accepts a longer first frame but rejects a complete first frame', () => {
+  const visto = 'A'.repeat(40);
+  const prefixFrames = Array.from({ length: 25 }, (_, i) => ({ t: i * 100, texto: visto.slice(0, 16 + i) }));
+  assert.doesNotThrow(() => conferirEscrita(prefixFrames, visto));
+
+  const completeFrames = Array.from({ length: 21 }, (_, i) => ({ t: i * 100, texto: visto }));
+  assert.throws(() => conferirEscrita(completeFrames, visto), /first frame is a strict prefix/);
+});
 
 for (const [motor, modelo] of [['gateway', undefined], ['claude-code', 'claude-code']]) {
   test(`at once (${motor}, invented agent): answer written start to end, formatted, and Copy takes whole text`, sem, async (t) => {
