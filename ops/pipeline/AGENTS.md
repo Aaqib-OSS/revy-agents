@@ -46,6 +46,8 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - `check.mjs`: roda o comando de checagem do repo depois de cada volta do Dev, com teto de tempo. O ambiente é uma lista fechada; do `.env` só entra
   `BRAIN_DB_URL_TESTE` (`bancoDaChecagem`), se o código do card fala dela, no comando dos testes e nunca no preparo; a rodada na branch padrão recebe o mesmo. Os testes pulados são contados (`pulados`): não provam nada.
 - `folder.mjs`: pasta de trabalho do card em `estado/esteira/<numero>/` (fora do git); spec e decisões vão para o workspace, com a linha de cada pasta no `_indice.md` no mesmo commit.
+  `limpar` apaga a pasta 7 dias depois do fim do card, menos os vídeos entregues, que saem aos 30 dias.
+- `videos.mjs`: a única regra do que é vídeo entregue: `.mp4` de nome simples direto em `videos/`, na pasta do card, sem link simbólico.
 - `watchdog.mjs`: leitura do GitHub com o gh do servidor (PR, runs, se o repo tem testes, log, comentários); a única escrita é o rerun do CI.
 - `watchdog-rules.mjs`: quando repetir o CI ou devolver ao Dev, em que pé estão os testes da PR (`estadoDosTestes`) e quem escreveu cada comentário. Funções puras.
 - `view-screen.mjs`: a tela do card como ela aparece: `CSP_DA_TELA` (a do painel e a da foto), as fontes do motor (`comFontes`, `fonte:<nome>` de

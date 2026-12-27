@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bancoDeTeste, semBanco } from "../tests/database-fixture.mjs";
@@ -228,4 +228,59 @@ test("limpar: malformed card midway does not stop others or repeat; changed-titl
   assert.deepEqual(await limpar(raiz, banco, agora, { sincronizar }), { apagados: 0 });
   assert.equal((await eventos(banco, ruim.numero)).filter((e) => e.tipo === "erro").length, 1);
   assert.equal(w.mock.callCount(), 1);
+});
+
+// A card without a project, finished `dias` days ago (null: still open), with the given files in its folder.
+async function cardComArquivos(banco, raiz, agora, dias, arquivos) {
+  const c = await criarCard(banco, { agente: "dev", pessoa: "gustavo", repo: "acme/solto", projeto: null, titulo: "Vídeo", pedido: "P", conversa: randomUUID() });
+  if (dias != null) await mudar(banco, c.numero, { estado: "feito", fim: new Date(agora.getTime() - dias * DIA) });
+  const pasta = pastaDeTrabalho(raiz, c.numero);
+  mkdirSync(join(pasta, "videos"));
+  for (const nome of arquivos) writeFileSync(join(pasta, nome), nome);
+  return pasta;
+}
+
+test("limpar after 7 days keeps only delivered videos", { skip: semBanco }, async (t) => {
+  const banco = await bancoDeTeste(t, { migrado: true });
+  const raiz = raizTemp(), agora = new Date();
+  const com = await cardComArquivos(banco, raiz, agora, 8, ["spec.md", "videos/a.mp4", "videos/B.MP4", "videos/quadros.png", "videos/.x.mp4", "videos/vídeo.mp4"]);
+  mkdirSync(join(com, "prints")); writeFileSync(join(com, "prints", "c1.png"), "png");
+  mkdirSync(join(com, "videos", "pasta.mp4"));
+  const sem = await cardComArquivos(banco, raiz, agora, 8, ["spec.md", "videos/quadros.png"]);
+  assert.deepEqual(await limpar(raiz, banco, agora, { sincronizar: falso() }), { apagados: 2 });
+  assert.deepEqual(readdirSync(com), ["videos"]);
+  assert.deepEqual(readdirSync(join(com, "videos")).sort(), ["B.MP4", "a.mp4"]);
+  assert.equal(readFileSync(join(com, "videos", "a.mp4"), "utf8"), "videos/a.mp4");
+  assert.equal(existsSync(sem), false);
+});
+
+test("limpar removes videos 30 days after the end; open card and unknown folder stay", { skip: semBanco }, async (t) => {
+  const banco = await bancoDeTeste(t, { migrado: true });
+  const raiz = raizTemp(), fim = new Date(), video = ["videos/a.mp4"];
+  const pasta = await cardComArquivos(banco, raiz, fim, 0, video);
+  const aberta = await cardComArquivos(banco, raiz, fim, null, video);
+  const desconhecida = pastaDeTrabalho(raiz, 999999);
+  for (const [dias, existe] of [[8, true], [29, true], [31, false]]) {
+    await limpar(raiz, banco, new Date(fim.getTime() + dias * DIA), { sincronizar: falso() });
+    assert.equal(existsSync(join(pasta, "videos", "a.mp4")), existe, `${dias} dias`);
+    assert.ok(existsSync(join(aberta, "videos", "a.mp4")));
+    assert.ok(existsSync(desconhecida));
+  }
+  assert.equal(existsSync(pasta), false);
+});
+
+test("limpar removes symlinks in videos/ without touching their targets", { skip: semBanco }, async (t) => {
+  const banco = await bancoDeTeste(t, { migrado: true });
+  const raiz = raizTemp(), agora = new Date(), fora = mkdtempSync(join(tmpdir(), "fora-"));
+  writeFileSync(join(fora, "a.mp4"), "de fora");
+  const arquivo = await cardComArquivos(banco, raiz, agora, 8, ["videos/real.mp4"]);
+  symlinkSync(join(fora, "a.mp4"), join(arquivo, "videos", "a.mp4"));
+  const c = await criarCard(banco, { agente: "dev", pessoa: "gustavo", repo: "acme/solto", projeto: null, titulo: "Link", pedido: "P", conversa: randomUUID() });
+  await mudar(banco, c.numero, { estado: "cancelado", fim: new Date(agora.getTime() - 8 * DIA) });
+  const pasta = pastaDeTrabalho(raiz, c.numero);
+  symlinkSync(fora, join(pasta, "videos"));
+  await limpar(raiz, banco, agora, { sincronizar: falso() });
+  assert.deepEqual(readdirSync(join(arquivo, "videos")), ["real.mp4"]);
+  assert.equal(existsSync(pasta), false);
+  assert.equal(readFileSync(join(fora, "a.mp4"), "utf8"), "de fora");
 });
