@@ -53,6 +53,7 @@ import { linhasDoEnvio } from './review-findings.mjs';
 import { calarQuando, jaVisto, tocar } from './sounds.mjs';
 import { resumoCurto } from './bell-dismiss.mjs';
 import { usarClique } from './decide-approval.mjs';
+import { chatFileName, chatToMarkdown } from './export-chat.mjs';
 
 const $ = id => document.getElementById(id);
 // The conversation list box lives in the sidebar, and rail.js moves it. Kept here, Conversation
@@ -513,8 +514,15 @@ function pintarHist() {
       renomear.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4"/></svg>';
       renomear.addEventListener('click', () => comecarRenomear(e.id));
       renomear.hidden = emCurso.has(e.id) || cartoes.has(e.id) || bolinhas.has(e.id);
+      const exportar = elemento('button', undefined, 'hist-export');
+      exportar.type = 'button';
+      exportar.title = tx('Exportar conversa');
+      exportar.setAttribute('aria-label', tx`Exportar a conversa ${e.titulo}`);
+      exportar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></svg>';
+      exportar.addEventListener('click', () => exportChat(e.id));
+      exportar.hidden = emCurso.has(e.id);
       if (renomeando?.id === e.id) { li.classList.add('renomeando'); li.append(campoDeRenomear(e)); }
-      else li.append(abrir, renomear, apagar);
+      else li.append(abrir, renomear, exportar, apagar);
       if (bola) { const b = elemento('span', undefined, 'hist-bola'); b.dataset.bola = bola; b.title = BOLINHA[bola]; b.setAttribute('aria-hidden', 'true'); li.append(b); }
       lista.append(li);
     }
@@ -4919,6 +4927,15 @@ function apagarConversa(id) {
   hist.itens = hist.itens.filter(e => e.id !== id);
   gravarHist(); renderHist();
   apagarComDesfazer(tx('Conversa apagada'), [id], antes, pos);
+}
+// Export: the chat as a Markdown file, made here from what the list already has; nothing goes to the server.
+function exportChat(id) {
+  const e = hist.itens.find(x => x.id === id);
+  if (!e) return;
+  const text = chatToMarkdown({ title: e.titulo, messages: e.mensagens, agent: agenteApagado ? tx('Agente') : agenteFixo?.nome ?? tx('Revy'), max: MAX_MSGS });
+  const link = elemento('a'), url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+  link.href = url; link.download = chatFileName(e.titulo); link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000); // the browser may still be reading it
 }
 // Rename in place: the title becomes a field. Enter saves, Esc cancels; leaving the field also saves (as in other chats).
 // Empty or equal to before: only closes. The name appears at once; refused, the previous returns and the notice says why.
