@@ -281,6 +281,7 @@
 .cv-arquivo-meta{font-size:calc(12*var(--u));color:var(--muted)}
 .cv-arquivo.indisponivel{border-style:dashed}
 .cv-arquivo.indisponivel .cv-selo{--formato:var(--muted)}
+.cv-arquivo.video{width:calc(460*var(--u));max-width:100%}.cv-arquivo.video .cv-baixar{text-decoration:none}.cv-arquivo.video.indisponivel .cv-arquivo-nome{color:var(--muted)}
 .cv-arquivo-acoes{flex:none;display:flex;gap:calc(6*var(--u))}
 .cv-baixar,.cv-previa-botao{display:inline-flex;align-items:center;min-height:calc(36*var(--u));padding:0 calc(12*var(--u));border:1px solid var(--line);border-radius:calc(10*var(--u));background:transparent;color:var(--ink);font:650 calc(12*var(--u)) Manrope,sans-serif;text-decoration:none;cursor:pointer}
 .cv-baixar:hover,.cv-previa-botao:hover{background:var(--raised);border-color:var(--revy-cinza)}

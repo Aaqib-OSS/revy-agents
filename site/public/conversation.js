@@ -49,6 +49,7 @@ import { CIDADE } from './timezone.mjs';
 import { abrirContas } from './task-actions.mjs';
 import { chatLigadoNa, criarChatDeTarefas } from './chat-tasks.mjs';
 import { motivoNaTela } from './turn-wait.mjs';
+import { abrirVideo } from './video-player.mjs';
 import { linhasDoEnvio } from './review-findings.mjs';
 import { calarQuando, jaVisto, tocar } from './sounds.mjs';
 import { resumoCurto } from './bell-dismiss.mjs';
@@ -1039,10 +1040,11 @@ function botaoCopiar(texto) {
   return b;
 }
 const rotaArquivo = nome => `/api/arquivos/${encodeURIComponent(nome)}`;
-// Card of the file the agent generated: format badge, name, size, Download and, for PDF and image, a collapsed preview.
+// Card of the file the agent generated: format badge, name, size, Download and, for PDF and image, a collapsed preview; for video, Watch.
 function cartao(caminho, rotulo) {
   const nome = nomeNoPainel(caminho), c = elemento('div', undefined, 'cv-arquivo');
   const formato = (nome || caminho).split('.').pop().toLowerCase().slice(0, 4);
+  if (formato === 'mp4') c.classList.add('video');
   const selo = elemento('span', formato.toUpperCase(), 'cv-selo'); selo.style.setProperty('--formato', 'var(--muted)');
   const dados = elemento('div', undefined, 'cv-arquivo-dados'), nm = elemento('span', rotulo || nome || caminho.split('/').pop(), 'cv-arquivo-nome'), meta = elemento('span', nome ? '' : tx('arquivo indisponível no painel'), 'cv-arquivo-meta');
   dados.append(nm, meta);
@@ -1052,6 +1054,15 @@ function cartao(caminho, rotulo) {
   baixar.href = rotaArquivo(nome); baixar.setAttribute('download', nome); acoes.append(baixar); topo.append(acoes);
   fetch(`${rotaArquivo(nome)}?info=1`).then(r => r.ok ? r.json() : Promise.reject()).then(i => {
     meta.textContent = tamanho(i.bytes);
+    if (i.formato === 'mp4') {
+      const assistir = elemento('button', tx('Assistir'), 'cv-previa-botao'); assistir.type = 'button'; assistir.dataset.video = nome;
+      assistir.setAttribute('aria-label', tx`Assistir ${nm.textContent}`); baixar.setAttribute('aria-label', tx`Baixar ${nm.textContent}`);
+      // The conversation may have redrawn this card with the player open.
+      const volta = () => (assistir.isConnected ? assistir : [...document.querySelectorAll('[data-video]')].find(b => b.dataset.video === nome));
+      assistir.addEventListener('click', () => abrirVideo({ nome: nm.textContent, bytes: i.bytes, ver: `${rotaArquivo(nome)}?ver=1`, baixar: rotaArquivo(nome), volta }));
+      acoes.prepend(assistir);
+      return;
+    }
     if (!['pdf', 'png', 'jpg', 'jpeg', 'webp'].includes(i.formato)) return;
     const ver = elemento('button', tx('Prévia'), 'cv-previa-botao'); ver.type = 'button'; ver.setAttribute('aria-expanded', 'false');
     let previa = null;

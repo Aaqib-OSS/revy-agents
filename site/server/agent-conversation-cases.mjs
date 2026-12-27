@@ -5960,3 +5960,26 @@ test('lists: an indented item sits inside the one above, and a task shows a box 
     assert.deepEqual(r.erros, []);
   }
 });
+
+test('vídeo no chat: Assistir e Baixar, o mesmo player, e o que chega na conversa não o interrompe; o que sumiu fica sem botões', sem, async (t) => {
+  const midia = (n) => `MEDIA:/x/privado/ana/arquivos/${n}`, extras = [{ id: ID(77), titulo: 'Vídeos', agente: undefined, mensagens: [{ role: 'user', texto: 'manda os vídeos' }, { role: 'assistant', texto: `Aqui estão.\n${midia('principal.mp4')}\n${midia('sumiu.mp4')}\n${midia('quebrado.mp4')}` }] }];
+  for (const [largura, altura] of [[1280, 800], [390, 844]]) {
+    const r = await abrir(t, '/conversa', { extras, largura, altura }), { p } = r, pasta = join(r.raiz, 'privado', 'ana', 'arquivos'), video = await readFile(new URL('./fixtures/video.mp4', import.meta.url));
+    p.setDefaultTimeout(8000); await mkdir(pasta, { recursive: true }); await writeFile(join(pasta, 'principal.mp4'), video); await writeFile(join(pasta, 'quebrado.mp4'), 'nada');
+    await p.goto(`${r.url}/conversa?abrir=${ID(77)}`); const cartao = (n) => p.locator('.cv-arquivo').nth(n), assistir = p.getByRole('button', { name: 'Assistir principal.mp4' });
+    await assistir.waitFor(); await p.locator('.cv-arquivo.indisponivel').waitFor();
+    assert.match(await cartao(0).innerText(), /MP4\s+principal\.mp4\s+12 KB\s+Assistir\s+Baixar/);
+    assert.match(await cartao(1).innerText(), /sumiu\.mp4\s+arquivo indisponível no painel$/); assert.equal(await cartao(1).locator('button, a').count(), 0);
+    const desce = p.waitForEvent('download'); await p.getByRole('link', { name: 'Baixar principal.mp4' }).click(); assert.deepEqual(await readFile(await (await desce).path()), video);
+    await foto(p, `video-chat-${largura}.png`);
+    await p.locator('#pedido').fill('oi'); let soltar; r.travar(() => new Promise((ok) => { soltar = ok; })); await p.locator('#enviar').click(); await p.waitForFunction(() => [...document.querySelectorAll('#conversa .cv-msg.user')].at(-1).textContent.includes('oi'));
+    await assistir.focus(); await p.keyboard.press('Enter'); await p.waitForFunction(() => document.querySelector('.vp video')?.readyState >= 1);
+    assert.deepEqual(await p.locator('.vp video').evaluate((v) => [v.paused, v.controls, v.playsInline, v.autoplay]), [true, true, true, false]); await foto(p, `video-chat-player-${largura}.png`);
+    await p.keyboard.press('Space'); await p.locator('.vp video').evaluate((v) => { v.dataset.mesmo = '1'; });
+    while (!soltar) await p.waitForTimeout(20); soltar(); await p.waitForFunction(() => document.querySelector('#conversa').textContent.includes('feito'));
+    await p.waitForFunction(() => { const v = document.querySelector('.vp video'); return v.dataset.mesmo === '1' && !v.paused && v.currentTime > .5; });
+    await p.keyboard.press('Escape'); assert.equal(await p.locator('dialog.vp[open]').count(), 0); assert.ok(await assistir.evaluate((b) => b === document.activeElement));
+    await p.getByRole('button', { name: 'Assistir quebrado.mp4' }).click(); assert.equal(await p.locator('.vp [role=alert]').innerText(), 'Não deu para tocar este vídeo aqui. Baixe para assistir.');
+    assert.deepEqual(r.erros, []);
+  }
+});
