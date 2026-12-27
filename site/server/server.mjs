@@ -82,6 +82,7 @@ import { statusNaCloudflare } from './cloudflare-status.mjs';
 import { definirFoto, fotoDe, idiomaEscolhido, LIMITE_FOTO, lerPerfil, MAX_FOTO, nomeDe, preferenciasDe, removerFoto, salvarNome, salvarPreferencias } from './profile.mjs';
 import { base64 } from '../../ops/company/projects.mjs';
 import { FORMATOS, INLINE, localizarArquivo } from './files.mjs';
+import { enviarVideo } from './send-video.mjs';
 import { MAX_ANEXO, salvarAnexo } from './attachments.mjs';
 import { estadoDoAcesso, mudarAcesso } from './projects-access.mjs';
 import { anotarPerdas, exigirConversa, turnoTerminou } from '../../ops/company/lost-project.mjs';
@@ -1043,6 +1044,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             const a = localizarArquivo(raiz,dono(),nome);
             if (!a) return json(404,{erro:'Arquivo não encontrado.'});
             if (q.get('info') === '1') return json(200,{nome:a.nome,bytes:a.bytes,formato:a.formato});
+            if (a.formato === 'mp4') return await enviarVideo(pedido,resposta,{...a,abrir:q.get('ver') === '1'});
             const aberto = q.get('ver') === '1' && INLINE.has(a.formato);
             resposta.setHeader('Content-Type',FORMATOS[a.formato]);
             resposta.setHeader('Content-Disposition',`${aberto ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.nome)}`);
@@ -1075,6 +1077,13 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: PASTA_DO_ROOT, ui
             resposta.setHeader('X-Content-Type-Options','nosniff');
             resposta.setHeader('Cache-Control','no-store');
             return terminar(200,dados);
+          }
+          // Video the task delivered: the same access as the screenshot, sent in parts.
+          if (caminho === '/api/esteira/video') {
+            if (!esteiraLigada()) return json(404,{erro:'Página não encontrada.'});
+            if (!ehDono()) throw erro(403,'Só o dono.');
+            const q = new URL(pedido.url,'http://localhost').searchParams;
+            return await enviarVideo(pedido,resposta,{...rotasEsteira.video(q),abrir:q.get('ver') === '1'});
           }
           // Card screen (design.html): opaque origin. The sandbox without allow-same-origin isolates from the dashboard with or without iframe, and
           // default-src 'none' covers connect-src: the HTML makes no request. Replaces the dashboard CSP only on this response.

@@ -160,6 +160,8 @@ export default {
   "O plano mudou depois que você abriu. Leia de novo antes de aprovar.": "The plan changed after you opened it. Read it again before approving.",
   "Nome de imagem inválido.": "Invalid image name.",
   "Imagem não encontrada.": "Image not found.",
+  "Nome de vídeo inválido.": "Invalid video name.",
+  "Vídeo não encontrado.": "Video not found.",
   "Etapa inválida.": "Invalid stage.",
   "Decisão inválida.": "Invalid decision.",
   "Ação inválida.": "Invalid action.",
