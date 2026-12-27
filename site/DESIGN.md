@@ -100,9 +100,9 @@ importa os tokens e define só os papéis extras do painel (`--hover`, `--poco`,
 
 ## Typography
 
-Sora (títulos), Manrope (texto) e JetBrains Mono (dados, rótulos, status) são servidas localmente em `fonts/`, com as licenças OFL ao lado; a CSP do painel não deixa usar o Google Fonts.
+Sora (headings), Manrope (text) and JetBrains Mono (data, labels, status) are served locally in `fonts/`, with the OFL licenses alongside them; the dashboard's CSP does not allow Google Fonts.
 
-Três tamanhos: título de painel e de página (17px, peso 650), nomes e controles (13px), descrições e metadados (12px). A hierarquia dentro de um painel vem do peso e da troca de família, não de mais tamanhos. Rótulos de grupo, vistas do mapa, etiquetas de estado e a hora da leitura usam a monoespaçada do sistema em (12px), maiúsculas com espaçamento largo nos rótulos. No canvas, nomes de pessoas e fontes usam Manrope; skills e crons, a monoespaçada; o tamanho acompanha a câmera.
+Three sizes: panel and page titles (17px, weight 650), names and controls (13px), descriptions and metadata (12px). The hierarchy within a panel comes from weight and changes in font family, not from adding more sizes. Group labels, map views, status tags and the reading timestamp use the system monospace font (12px), with uppercase text and wide letter spacing on labels. On the canvas, people's names and source names use Manrope; skills and crons use monospace; the size follows the camera.
 
 ## Layout
 
