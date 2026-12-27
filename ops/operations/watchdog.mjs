@@ -146,7 +146,7 @@ async function checkProblems({ raiz, agora = Date.now(), buscar = fetch, url, ti
   problemas.push(...problemasDaConfig(raiz));
   const freeBytes = availableDiskBytes(raiz, readDiskStats);
   if (freeBytes !== null && freeBytes < DISK_MIN_BYTES) {
-    problemas.push({ chave: "disk", detalhe: `O disco está quase cheio: ${(Math.floor(freeBytes / 1e8) / 10).toFixed(1)} GB livres.` });
+    problemas.push({ chave: "disk", detalhe: `O disco está quase cheio: ${(Math.floor(freeBytes / 1e8) / 10).toFixed(1)} GB livres.`, fazer: "Libere espaço no computador onde o Revy Agents roda." });
   }
   return { problemas, diskReadingKnown: freeBytes !== null };
 }
@@ -194,7 +194,7 @@ export async function rodadaDoVigia({ raiz, agora = Date.now(), enviar, ambiente
     seguidas[p.chave] = (estado.seguidas[p.chave] ?? 0) + 1;
     if (seguidas[p.chave] < SEGUIDAS_PARA_ALERTAR) continue;
     estado.abertos[p.chave] ??= new Date(agora).toISOString();
-    const r = await alertar(raiz, { chave: `vigia:${p.chave}`, assunto: p.detalhe, linhas: [p.detalhe, `Desde ${hora(Date.parse(estado.abertos[p.chave]))}.`, "Um aviso por dia enquanto durar."], agora, enviar, ambiente });
+    const r = await alertar(raiz, { chave: `vigia:${p.chave}`, assunto: p.detalhe, linhas: [p.detalhe, ...(p.fazer ? [p.fazer] : []), `Desde ${hora(Date.parse(estado.abertos[p.chave]))}.`, "Um aviso por dia enquanto durar."], agora, enviar, ambiente });
     emails.push({ chave: p.chave, resultado: r });
   }
   for (const chave of Object.keys(estado.abertos)) {

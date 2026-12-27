@@ -15,6 +15,7 @@ import { arquivoCronsLog, arquivoPessoas } from "../common/paths.mjs";
 const AGORA = Date.parse("2026-10-10T15:00:00Z");
 const MIN = 60 * 1000;
 
+const FREE_SPACE = "Libere espaço no computador onde o Revy Agents roda.";
 // The other checks must not depend on the machine running the tests.
 const healthyDisk = () => ({ bavail: 2_000_000, bsize: 1000 });
 const verificar = (options) => checkWatchdog({ readDiskStats: healthyDisk, ...options });
@@ -42,13 +43,13 @@ test("disk: checks available blocks at the workspace and warns below 2 GB", asyn
   };
   assert.deepEqual(await verificar(options), []);
   assert.deepEqual(await verificar({ ...options, readDiskStats }), [
-    { chave: "disk", detalhe: "O disco está quase cheio: 1.2 GB livres." },
+    { chave: "disk", detalhe: "O disco está quase cheio: 1.2 GB livres.", fazer: FREE_SPACE },
   ]);
   assert.deepEqual(await verificar({ ...options, readDiskStats: () => ({ bavail: 0, bsize: 1000 }) }), [
-    { chave: "disk", detalhe: "O disco está quase cheio: 0.0 GB livres." },
+    { chave: "disk", detalhe: "O disco está quase cheio: 0.0 GB livres.", fazer: FREE_SPACE },
   ]);
   assert.deepEqual(await verificar({ ...options, readDiskStats: () => ({ bavail: 1_960_000, bsize: 1000 }) }), [
-    { chave: "disk", detalhe: "O disco está quase cheio: 1.9 GB livres." },
+    { chave: "disk", detalhe: "O disco está quase cheio: 1.9 GB livres.", fazer: FREE_SPACE },
   ]);
 });
 
@@ -65,8 +66,8 @@ test("disk: unavailable or invalid readings do not create problems", async () =>
 
 test("disk: two consecutive readings, daily notice and confirmed recovery", async () => {
   const r = raiz();
-  const sent = [];
-  const options = { raiz: r, buscar: pronto, ambiente: {}, saudeDoBanco: async () => true, enviar: async (m) => sent.push(m.assunto) };
+  const sent = [], texts = [];
+  const options = { raiz: r, buscar: pronto, ambiente: {}, saudeDoBanco: async () => true, enviar: async (m) => { sent.push(m.assunto); texts.push(m.texto); } };
   const lowDisk = () => ({ bavail: 1_200_000, bsize: 1000 });
   const unreadable = () => { throw new Error("EACCES"); };
   const round = async (mins, readDiskStats) => {
@@ -81,6 +82,7 @@ test("disk: two consecutive readings, daily notice and confirmed recovery", asyn
   await round(3, lowDisk);
   await round(4, lowDisk);
   assert.deepEqual(sent, ["[brain] O disco está quase cheio: 1.2 GB livres."]);
+  assert.ok(texts[0].includes(FREE_SPACE));
   await round(5, unreadable);
   assert.equal(sent.length, 1, "no recovery notice without a reading");
   await round(6, healthyDisk);
