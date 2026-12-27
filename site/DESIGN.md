@@ -66,17 +66,17 @@ components:
 
 ## Overview
 
-**Creative North Star: "Galáxia do escritório"**
+**Creative North Star: "Office galaxy"**
 
-Um atlas noturno em tela cheia organiza o agente, as pessoas, o repertório e as fontes locais. O mapa é a página; o resto do painel abre por cima dele, uma seção de cada vez, a partir de um trilho lateral. A direção dark e galáctica foi escolhida pelo usuário. O formato atual (mapa em tela cheia, quatro vistas, movimento) veio da análise de um vídeo de referência em 10 out 2026 e substitui o painel em colunas.
+A full-screen nighttime atlas organizes the agent, the people, the skills and the local sources. The map is the page; the rest of the dashboard opens over it, one section at a time, from a sidebar. The dark, galactic direction was chosen by the user. The current format (full-screen map, four views, movement) came from an analysis of a reference video on 10 out 2026 and replaces the column-based dashboard.
 
-A profundidade vem de painéis de vidro sobre uma malha de hexágonos, brilhos radiais discretos e ligações de baixa opacidade. Ícones, marcas e iniciais distinguem entidades sem fotografias. A câmera responde ao gesto e mantém o contexto durante novas leituras.
+Depth comes from glass panels over a hexagonal grid, subtle radial glows and low-opacity connections. Icons, marks and initials distinguish entities without photographs. The camera responds to gestures and maintains context as new readings arrive.
 
 **Key Characteristics:**
-- Mapa em tela cheia sobre malha de hexágonos.
-- Trilho de seções; uma seção aberta por vez, em painel de vidro.
-- Os mesmos nós em quatro vistas, com troca animada.
-- Cor acompanhada por nome, forma ou estado textual.
+- Full-screen map over a hexagonal grid.
+- Section sidebar; one section open at a time, in a glass panel.
+- The same nodes in four views, with animated transitions.
+- Color accompanied by a name, shape or textual status.
 
 ## Colors
 
