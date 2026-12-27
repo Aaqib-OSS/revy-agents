@@ -1,9 +1,9 @@
-import * as emPortugues from "./conversations.js";
-import * as emIngles from "./conversations.en.js";
-import { EN, T } from "./texts.js";
-import { ICONES } from "./icons.js";
-import { acordar, som, tocar } from "./sounds.js";
-import { fios } from "./threads.js";
+import * as emPortugues from "./conversations.js?v=2";
+import * as emIngles from "./conversations.en.js?v=2";
+import { EN, T } from "./texts.js?v=2";
+import { ICONES } from "./icons.js?v=2";
+import { acordar, som, tocar } from "./sounds.js?v=2";
+import { fios } from "./threads.js?v=2";
 
 const { AGENTES, PESSOAS, QUADRO, RIVAIS, ROTINAS } = EN ? emIngles : emPortugues;
 // Paths start from this file, because the English page lives at /en/.
