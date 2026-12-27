@@ -3466,4 +3466,8 @@ export default {
   "barra": "slash",
   "interrogação": "question mark",
   "Atalhos do teclado": "Keyboard shortcuts",
+  "tecla ponto": "period",
+  "Ir para um agente ou uma tela": "Go to an agent or a screen",
+  "Agentes e telas": "Agents and screens",
+  "Nenhum agente ou tela com esse nome.": "No agent or screen with that name.",
 };
