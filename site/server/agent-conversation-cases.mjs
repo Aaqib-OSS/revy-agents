@@ -1433,6 +1433,7 @@ test('exportar: baixa a conversa em Markdown, sem abri-la nem pedi-la de novo ao
   const item = r.p.locator('.hist-item', { hasText: 'Fechar o mês' });
   await item.hover();
   await foto(r.p, 'exportar.png');
+  assert.equal(await item.locator('.hist-titulo').evaluate((e) => e.scrollWidth <= e.clientWidth), true, 'o título cabe ao lado dos três botões');
   const conversas = () => [...r.gets, ...r.posts.map((x) => x.url)].filter((u) => u.startsWith('/api/conversas')), antes = conversas();
   const [baixado] = await Promise.all([r.p.waitForEvent('download'), item.getByRole('button', { name: 'Exportar a conversa Fechar o mês' }).click()]);
   assert.equal(baixado.suggestedFilename(), 'Fechar o mês.md');

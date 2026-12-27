@@ -31,7 +31,8 @@
 .hist-item:is(:hover,:focus-within) .hist-apagar,.sb .hist-apagar:focus-visible{opacity:1}
 /* Hidden ones (conversation in progress, card): the display:grid above overrode [hidden], and the trash showed over the time. */
 .sb :is(.hist-apagar,.hist-renomear,.hist-export)[hidden]{display:none}
-.hist-item:is(:hover,:focus-within):has(.hist-apagar:not([hidden])) :is(.hist-meta,.hist-bola){visibility:hidden}
+/* Out of the row, not only invisible: the title takes the room of the time. */
+.hist-item:is(:hover,:focus-within):has(.hist-apagar:not([hidden])) :is(.hist-meta,.hist-bola){display:none}
 .sb .hist-apagar:hover{color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
 /* Export and rename: beside the trash, with it; the title makes room for all. Editing is in place of the title. */
 .sb :is(.hist-export,.hist-renomear){position:absolute;top:50%;right:2.05em;translate:0 -50%;display:grid;place-items:center;width:1.9em;height:1.9em;border-radius:.45em;color:var(--muted);opacity:0;transition:opacity .15s}
@@ -314,7 +315,7 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
   .sb :is(.hist-export,.hist-renomear){opacity:1}
   .hist-item:has(.hist-export:not([hidden])) .hist-abrir{padding-right:4.1em}
   .hist-item:has(.hist-renomear:not([hidden])) .hist-abrir{padding-right:6em}
-  .hist-item:has(.hist-apagar:not([hidden])) :is(.hist-meta,.hist-bola){visibility:hidden}
+  .hist-item:has(.hist-apagar:not([hidden])) :is(.hist-meta,.hist-bola){display:none}
   .cv-composer textarea{font-size:calc(16*var(--u))}
   .cv-rodape{padding:0 calc(10*var(--u)) calc(10*var(--u))}
   .cv-seletores{margin:0 2px calc(6*var(--u))}
