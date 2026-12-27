@@ -438,7 +438,8 @@ test('player: opens stopped with controls, keyboard only; the rereading does not
     assert.deepEqual(await video.evaluate((v) => [v.dataset.mesmo, v.currentTime > .3]), ['1', true]);
     await video.evaluate((v) => { v.pause(); v.currentTime = v.duration - .5; }); await p.waitForFunction(() => { const v = document.querySelector('.vp video'); return !v.seeking && v.currentTime > 5; });
     const vistos = new Set(); for (let i = 0; i < 12; i++) { await p.keyboard.press('Tab'); vistos.add(await p.evaluate(() => document.activeElement.className)); } assert.ok(vistos.has('vp-baixar') && vistos.has('vp-x'), [...vistos].join());
-    const fechou = async (como) => { assert.equal(await player.count(), 0, como); assert.equal(await popup(p).count(), 1, como); assert.equal(await p.locator('.vp video').count(), 0, como); assert.ok(await focado(assistir), como); };
+    // The video leaves on `close`, a moment after the dialog closes. If it never leaves, the checks below say which way of closing failed.
+    const fechou = async (como) => { await p.locator('.vp video').waitFor({ state: 'detached' }).catch(() => {}); assert.equal(await player.count(), 0, como); assert.equal(await popup(p).count(), 1, como); assert.equal(await p.locator('.vp video').count(), 0, como); assert.ok(await focado(assistir), como); };
     const solto = await video.evaluateHandle((v) => v); await p.keyboard.press('Escape'); await fechou('Esc');
     assert.deepEqual(await solto.evaluate((v) => [v.paused, v.hasAttribute('src'), v.networkState]), [true, false, 0], 'solta o download');
     await abrirVideo(); await player.getByRole('button', { name: 'Fechar' }).click(); await fechou('X');
