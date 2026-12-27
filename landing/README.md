@@ -15,6 +15,7 @@ De dentro desta pasta: `npx wrangler pages deploy public --project-name revyapp 
 
 Endereço: https://revyapp.com.br
 
+- **Mudou algo em `css/` ou `js/`?** Aumente o `?v=` nos três HTML e nos `import` do `site.js`, todos com o mesmo número. A Cloudflare segura esses arquivos por 4 horas no navegador, e sem isso quem já visitou vê a página nova com o estilo antigo.
 - `public/_redirects`: as páginas legais do produto que morava neste domínio continuam abrindo.
 - O endereço antigo (`revy-agents.g-cherubini.workers.dev`) só leva para o novo: `npx wrangler deploy`, que publica `old-address/`.
 - Voltar atrás: no painel da Cloudflare, Pages, `revyapp`, Deployments, Rollback.
