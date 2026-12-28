@@ -12,7 +12,7 @@ import { arquivoCrons, arquivoCronsLog, arquivoPessoas } from "../common/paths.m
 import { lerAvisos, marcarLidos } from "../operations/notices.mjs";
 import { ligarRotina } from "./routines.mjs";
 import { raizDoWorkspace } from "../common/roots.mjs";
-import { turnosEmMemoria, usarTurnos } from "../observability/turns.mjs";
+import { memoryTurns, useTurns } from "../observability/turns.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "crons.mjs");
 const ERRO = /horário inválido: use os 5 campos do cron, por exemplo "0 8 \* \* 1-5"/;
@@ -187,8 +187,8 @@ test("rodarDevidos: without enviar records not delivered and log lacks text", as
 });
 
 test("rodarDevidos: throwing cron does not block others and goes to log", async () => {
-  const r = repo(), turnos = turnosEmMemoria();
-  usarTurnos(r, turnos);
+  const r = repo(), turnos = memoryTurns();
+  useTurns(r, turnos);
   gravar(r, [cron({ id: "ruim" }), cron({ id: "bom", pessoa: "bia" })]);
   await rodarDevidos({ raiz: r, cadastrada: SIM, agora: T0, perguntar: async () => "" });
   const envios = [];
@@ -858,8 +858,8 @@ const alerts = (r) => lerAvisos(r).avisos.filter((a) => a.tipo === "alerta");
 const savedState = (r) => JSON.parse(readFileSync(join(r, ".git/brain-crons-estado.json"), "utf8"));
 
 test("gateway refused twice and then answers: the routine runs once, some minutes later, and the owner hears nothing", async () => {
-  const r = repo(), turnos = turnosEmMemoria(), gw = fakeGateway(r, [refused, refused, () => "feito"]);
-  usarTurnos(r, turnos);
+  const r = repo(), turnos = memoryTurns(), gw = fakeGateway(r, [refused, refused, () => "feito"]);
+  useTurns(r, turnos);
   gravar(r, [cron({ nome: "Resumo" })]);
   await gw.round(-30);
   const results = [];
