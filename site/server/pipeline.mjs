@@ -61,7 +61,7 @@ const LIMITE_PRINT = 20 * 1024 * 1024;
 const SEM_TELA = "Este card não tem tela.";
 // The events the list reads from each open card: the question, comments, progress, mode and time.
 const DA_LISTA = [...new Set(["pergunta", "pergunta-expirou", "resposta", "etapa", "retomado", "comentario-terceiro", "comentario-atendido", "comentario-ignorado",
-  "concluida", "aprovado", "entregas", "subcard", "checagem", "gasto", "barrou", "reprovou", "qa", "review", "seguranca", "volta", "mudou", "nivel", "pr", "discordancia", "decisao", "travou", ...TIPOS_DA_VEZ])];
+  "concluida", "aprovado", "entregas", "subcard", "checagem", "last-check-start", "last-check", "gasto", "barrou", "reprovou", "qa", "review", "seguranca", "volta", "mudou", "nivel", "pr", "discordancia", "decisao", "travou", ...TIPOS_DA_VEZ])];
 const VALE_O_HISTORICO = 10 * 60_000;
 const FECHADOS = ["feito", "cancelado"];
 
@@ -479,7 +479,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
     const vistos = new Set();
     // "Could not run the tests of X" leaves the screen when QA passes after it: it tested by another path, and the PR still says so.
     const doQa = todos.findLastIndex((e) => e.tipo === "qa");
-    const naoRodou = new Set(todos.slice(0, doQa + 1).filter((e) => e.tipo === "checagem").flatMap((e) => (e.dados?.avisos ?? []).map(fraseDoAviso)));
+    const naoRodou = new Set(todos.slice(0, doQa + 1).filter((e) => e.tipo === "checagem" || e.tipo === "last-check").flatMap((e) => (e.dados?.avisos ?? []).map(fraseDoAviso)));
     const avisos = todos.filter((e, i) => e.tipo === "aviso" && typeof e.dados?.texto === "string" && !(i < doQa && naoRodou.has(e.dados.texto))).reverse()
       .filter((e) => !vistos.has(e.dados.texto) && vistos.add(e.dados.texto)).slice(0, MAX_AVISOS);
     const segredos = avisos.length ? segredosPadrao() : [];
@@ -526,7 +526,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       // The server lines, oldest to newest, and what it is doing now (`desde` in ms), between one process and another.
       // `etapa`: the line tells the work of a stage (tests, QA, Review) and goes inside the work block.
       andamento: andamento.map((e) => ({ id: e.id, texto: e.dados.texto, quando: e.quando, ...(e.dados.link && { link: e.dados.link }), ...(linhaDaEtapa(e.dados.chave) && { etapa: true }) })),
-      fase: typeof fase?.texto === "string" ? { nome: fase.nome, texto: fase.texto, desde: fase.desde } : null,
+      fase: typeof fase?.texto === "string" ? { nome: fase.nome, texto: fase.texto, desde: fase.desde, ...(fase.link && { link: fase.link }) } : null,
       // There is something to stop on the card (the stage, the server phase, the queue, a reply turn): without a live stage on screen, Stop and
       // the conversation Esc go through here (/api/esteira/parar, /api/esteira/na-frente).
       podeParar: c.estado !== "cancelado" && esteira.podeParar?.(c.numero, c) === true,
@@ -662,6 +662,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, claudeCode, deploy = n
       if (caminho === "/api/esteira/contas") return contasDoCard(consulta.get("numero") ?? "", dono);
       if (caminho === "/api/esteira/esperando") return esperando(pessoa);
       if (caminho === "/api/esteira/app") return apps?.ler(consulta.get("numero"), dono);
+      if (caminho === "/api/esteira/github") return { repos: await esteira.githubRepos(consulta.get("agente") ?? "") };
       if (caminho === "/api/esteira/vps") return vps(dono);
       if (caminho === "/api/esteira/opcoes") {
         const registro = lerContas(raiz);

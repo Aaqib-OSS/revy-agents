@@ -1,6 +1,6 @@
 # More Developer tasks at the same time
 
-Status: approved. Step 1 of the first delivery is built. Three deliveries, in this order, each with its own plan and PRs:
+Status: approved. Step 1 of the first delivery and the last check on GitHub are built. Three deliveries, in this order, each with its own plan and PRs:
 
 1. **Slots by real memory** (this document)
 2. **Last check on GitHub** (this document)
@@ -105,8 +105,9 @@ write code -> code and security review -> last check -> QA -> PR ready
 2. The server checks for a conflict with main, because GitHub does not start the tests of a PR that conflicts. Then it pushes the branch and opens a **draft** PR.
 3. **Green:** QA starts, and hears what already passed on that commit. Then the server marks the PR as ready.
 4. **Red:** the failed jobs run once more. Red again, the log goes to Dev, and the fix is reviewed again, only what changed.
-5. **Red on main too:** if the same job is also red in main's latest run, the failure is not the card's, and it goes on. If main has no run to compare,
-   today's comparison on the computer applies, when the log names the files. The excuse is kept for that commit, so the watcher does not send the
+5. **Red on main too:** if the same job is also red in main's latest run, the failure is not the card's, and it goes on. If main has no result
+   for that job, the failure is the card's, and Dev is told that it could not be compared. (Changed while building: the log is cut and rarely names the files, so comparing it on the
+   computer let real failures through.) The excuse is kept for that commit, so the watcher does not send the
    card back after QA. "Send to main" keeps refusing a red PR.
 
 ### When GitHub does not answer
@@ -139,3 +140,15 @@ A workflow can leave tests out, such as the browser ones. The card names the wor
 - Names of the new states and of the setting, and where the switch goes on the Developer's screen.
 - How often to ask GitHub for the result.
 - How to tell that the quota ended, from what GitHub returns.
+
+## The last check with real cards
+
+28 Dec 2026, on a Mac, with the real `claude`, git and GitHub, on a public repository made for this. 12 small cards, all ended with a PR ready to merge.
+
+- Green: from the draft to the result, about 32 seconds. Red took 67, with one more try and the comparison. The computer ran no test in the last check, and QA did not repeat them.
+- A workflow with a matrix (Node 20 and 24) was read right: both jobs appear in the PR.
+- Red: a rule that only runs on GitHub failed the card. It was compared with `main`, went back to Dev with the end of the log, Dev fixed it, and the second check passed on the same PR.
+- 8 cards in one queue: no draft was lost, and each PR ended with its own result.
+- Not seen with real cards: a private repository, a quota that ran out, and an approval asked by GitHub. The tests cover them with a fake GitHub.
+
+So the check is on for public repositories nobody chose for, and off for private ones.

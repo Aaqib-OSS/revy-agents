@@ -192,6 +192,47 @@ test('Configure Developer: stages in "Como ele trabalha", without Repos, and eac
   assert.equal(await p.locator('#abre-esteira small').textContent(), '6 ligadas');
 });
 
+test('Configure Developer: where each repository tests, with the quota warning, the file to choose, and only the choice saved', { skip: !CHROME, timeout: 60000 }, async t => {
+  const ci = '.github/workflows/ci.yml', other = '.github/workflows/build.yml';
+  const repos = [{ repo: 'Acme/App', privado: false, on: false, chosen: false, tests: [ci], asked: false, workflows: [ci] }, { repo: 'acme/site', privado: true, on: false, chosen: false, tests: [ci], asked: false, workflows: [ci] },
+    { repo: 'acme/tool', privado: false, on: false, chosen: false, tests: [], asked: false, workflows: [ci, other] }, { repo: 'acme/bare', privado: null, on: false, chosen: false, tests: null, asked: false, workflows: [] }];
+  const { p, posts } = await subir(t, { caminho: '/agente?id=desenvolvedor', rotas: ctx => ctx.route('**/api/esteira/github?*', r => r.fulfill({ json: { repos } })) });
+  await p.locator('#abre-esteira').click();
+  const row = (name) => p.locator('.es-github li', { hasText: name }), toggle = (name) => row(name).locator('[role=switch]');
+  await row('Acme/App').waitFor();
+  assert.match(await row('Acme/App').textContent(), /de graça/);
+  assert.match(await row('acme/site').textContent(), /gasta a cota/);
+  assert.equal(await toggle('acme/tool').isDisabled(), true);
+  assert.equal(await toggle('acme/bare').isDisabled(), true);
+  assert.match(await row('acme/bare').textContent(), /Não consegui ver/);
+  await toggle('Acme/App').click();
+  await aviso(p, 'Salvo');
+  assert.deepEqual(partes(posts).at(-1).esteira.github, { 'acme/app': { on: true } });
+  await row('acme/tool').locator('select').selectOption(ci);
+  await toggle('acme/tool').click();
+  await p.waitForFunction(() => document.querySelectorAll('.es-github [aria-checked="true"]').length === 2);
+  await aviso(p, 'Salvo');
+  await assert.doesNotReject(async () => { for (let i = 0; i < 50 && partes(posts).at(-1).esteira.github['acme/tool']?.on !== true; i++) await p.waitForTimeout(100); assert.deepEqual(partes(posts).at(-1).esteira.github['acme/tool'], { on: true, workflows: [ci] }); });
+});
+
+test('Configure Developer: only the repository that changed is sent, a refused save turns it back, and one that is on can always be turned off', { skip: !CHROME, timeout: 60000 }, async t => {
+  const ci = '.github/workflows/ci.yml', row = (repo, on, tests = [ci]) => ({ repo, privado: false, on, chosen: on, tests, asked: false, workflows: tests ?? [] });
+  const repos = [row('acme/a', true), row('acme/b', false), row('acme/unread', true, null), { ...row('acme/rests', true), resting: true }];
+  const { p, posts } = await subir(t, { caminho: '/agente?id=desenvolvedor', rotas: ctx => ctx.route('**/api/esteira/github?*', r => r.fulfill({ json: { repos } })) });
+  await p.locator('#abre-esteira').click();
+  const toggle = (name) => p.locator('.es-github li', { hasText: name }).locator('[role=switch]'), checked = (name) => toggle(name).getAttribute('aria-checked');
+  await toggle('acme/b').waitFor();
+  assert.match(await p.locator('.es-github li', { hasText: 'acme/rests' }).textContent(), /Por um dia/);
+  await toggle('acme/b').click();
+  await aviso(p, 'Salvo');
+  assert.deepEqual(partes(posts).at(-1).esteira.github, { 'acme/b': { on: true } });
+  assert.deepEqual([await toggle('acme/unread').isDisabled(), await checked('acme/unread')], [false, 'true']);
+  await p.route((u) => /\/api\/agentes\//.test(u.pathname), (r) => r.fulfill({ status: 400, json: { erro: 'Não deu.' } }));
+  await toggle('acme/a').click();
+  await aviso(p, 'Não deu.');
+  assert.deepEqual([await checked('acme/a'), await checked('acme/b')], ['true', 'true']);
+});
+
 test('Configure: Prospecting shows four lines and closed Advanced, only with module, and Developer keeps "Como ele trabalha"', { skip: !CHROME, timeout: 90000 }, async t => {
   const rotas = ctx => ctx.route('**/api/prospeccao/vendas/config', r => r.fulfill({ json: { nichos: [], listas: { franquias: [], regiao: [], cidades: [], ignorar: [], persona: null }, textos: [], csrf: 'x' } }));
   const { p, posts } = await subir(t, { caminho: '/agente?id=vendas', prospeccao: true, rotas });

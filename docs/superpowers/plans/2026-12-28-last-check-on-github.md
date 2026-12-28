@@ -51,10 +51,11 @@ stay in `watchdog.mjs`; pushes stay in `cycle.mjs`.
 **Files:** Create `ops/pipeline/github-check.mjs`, `ops/pipeline/github-check.test.mjs`.
 
 **Interfaces — produces:**
-- `testWorkflows(files: { path, text }[]) -> { path, name, jobs: string[] }[]`: workflows with `pull_request` in `on` and a `run` step that `ehComandoPesado("Bash", { command })`
-  recognises. `jobs` holds the ids of the jobs with such a step. Line-based: `on` as a word, a list or a map; `run` on one line or as a block (`|`, `>`).
+- `testWorkflows(files: { path, text }[]) -> { path, name, jobs: { id, name }[] }[]`: workflows with `pull_request` in `on` and a `run` step that `ehComandoPesado("Bash", { command })`
+  recognises. `jobs` holds the jobs with such a step. Line-based: `on` as a word, a list or a map; `run` on one line or as a block (`|`, `>`).
 - `verdict({ jobs, onMain, rerun, sentAt, now, limitMs }) -> { do: "wait" | "rerun" | "green" | "red" | "computer", ids?, failed?, excused?, reason? }`. `jobs`: those of the commit's test
   workflows, `{ run, id, name, status, conclusion, steps }`, or null when unread. `onMain`: `Map(name -> conclusion)` of main's latest finished run, or null.
+- `onlyTests(workflow, jobs) -> jobs`: of the jobs GitHub shows for a run, the ones that test, matrix parts included; all of them when the names cannot be matched.
 - `FALLBACK`: the reasons, as on-screen sentences: `internet`, `quota`, `cancelled`, `approval`, `noRun`, `skipped`, `tooLong`.
 - `lastCheckDue(lidos, cabeca) -> boolean`.
 
@@ -90,9 +91,10 @@ stay in `watchdog.mjs`; pushes stay in `cycle.mjs`.
 
 ### Task 3: The setting
 
-**Files:** Modify `ops/pipeline/folder.mjs` (or the module that reads `esteira` from `config/cliente.json`), `site/server/pipeline.mjs`, `site/public/pipeline-config.mjs`, `site/public/languages/en.mjs`; tests beside each.
+**Files:** Modify `ops/pipeline/config.mjs`, `ops/agent/agents.mjs`, `ops/pipeline/pipeline.mjs` (`githubRepos`), `site/server/pipeline.mjs`, `site/public/pipeline-config.mjs`, `site/public/languages/en.mjs`; tests beside each.
 
-**Interfaces — produces:** `githubCheck(raiz, repo) -> { on: boolean | null, workflows: string[] | null }`, from `esteira.githubCheck["owner/name"]`, compared without case. `null`: the person did not choose.
+**Interfaces — produces:** `githubCheck(block, repo, { privado }) -> { on, chosen, workflows: string[] | null }`, from the agent's `esteira.github["owner/name"]`, compared without case: the agent sheet
+already has a way to save and check it. An invalid entry is dropped, so a typo does not take the whole block to the default.
 `GITHUB_CHECK_DEFAULT = { public: false, private: false }`.
 
 - [ ] **Step 1: Failing tests:** missing, on, off, and an invalid value → not chosen; saving keeps the other repositories and settings; only the owner can save; a private repository shows the quota warning;
@@ -147,6 +149,6 @@ stay in `watchdog.mjs`; pushes stay in `cycle.mjs`.
 
 Needs the owner's yes: it spends their subscription and pushes to a repository of theirs.
 
-- [ ] **Step 1:** run one small card on a public repository with the switch on. Write down, in the spec, what happened at each step and how long it took.
-- [ ] **Step 2:** failing test: a public repository nobody chose for is on, a private one is off. Set `GITHUB_CHECK_DEFAULT.public = true`. Run → PASS
-- [ ] **Step 3:** commit `Turn the GitHub check on for public repositories`
+- [x] **Step 1:** run one small card on a public repository with the switch on. Write down, in the spec, what happened at each step and how long it took.
+- [x] **Step 2:** failing test: a public repository nobody chose for is on, a private one is off. Set `GITHUB_CHECK_DEFAULT.public = true`. Run → PASS
+- [x] **Step 3:** commit `Turn the GitHub check on for public repositories`
