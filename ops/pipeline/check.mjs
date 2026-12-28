@@ -148,7 +148,7 @@ async function rodarNaTemporaria({ cwd, preparo, checagem, tempoMs = 20 * 60_000
     if (r.abortado) return { ok: false, saida: INTERROMPIDA, assinatura: INTERROMPIDA, interrompida: true };
     if (r.passou) return { ok: false, semTempo: true, saida: `${acumulado}${r.saida}\n${TEMPO_ESGOTADO}`.trim().slice(-MAX_SAIDA), assinatura: TEMPO_ESGOTADO, fase };
     acumulado = (acumulado + r.saida).slice(-MAX_SAIDA);
-    if (r.semMemoria) return { ok: false, semMemoria: true, saida: `${acumulado}\n${FALTOU_MEMORIA}`.trim().slice(-MAX_SAIDA), assinatura: SEM_MEMORIA, fase };
+    if (r.semMemoria) return { ok: false, semMemoria: true, memoryLimit: r.memoryLimit, saida: `${acumulado}\n${FALTOU_MEMORIA}`.trim().slice(-MAX_SAIDA), assinatura: SEM_MEMORIA, fase };
     const linhasDeFalha = coletor && semSenha(coletor.texto());
     if (r.codigo !== 0) return { ok: false, saida: acumulado, assinatura: assinaturaDaFalha(acumulado), fase, codigo: r.codigo, ...(linhasDeFalha && { linhasDeFalha }) };
   }
@@ -164,6 +164,6 @@ export async function checagemDoBrain({ cwd, raiz, portao = portaoPadrao, sinal 
   if (r.parado) return { ok: false, saida: INTERROMPIDA, assinatura: INTERROMPIDA, interrompida: true };
   if (r.semTempo) return { ok: false, semTempo: true, minutes: r.minutes, fase: r.fase, saida: r.saida, assinatura: TEMPO_ESGOTADO };
   const saida = String(r.erro ?? "").slice(-MAX_SAIDA);
-  return { ok: false, saida, assinatura: assinaturaDaFalha(saida), ...(r.semMemoria && { semMemoria: true }) };
+  return { ok: false, saida, assinatura: assinaturaDaFalha(saida), ...(r.semMemoria && { semMemoria: true, memoryLimit: r.memoryLimit }) };
 }
 
