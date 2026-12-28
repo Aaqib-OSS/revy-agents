@@ -617,7 +617,8 @@ export function criarEsteira({
     })());
     return reabrindo;
   }
-  function vagaLiberou() { if (presos.size) reabrirAgora(); despertar(); }
+  // The QA that waits for a slot (`fits`, in umProcesso) is asked again too.
+  function vagaLiberou() { if (presos.size) reabrirAgora(); vez?.review?.(); despertar(); }
   // The queue moves right away: when a card enters the queue or a slot frees up (the stage ended, the process closed, the between-stages
   // reply finished), the dispatcher runs at once, without waiting for the 1 min clock, which stays as a net. `podeNaHora`: the dashboard's
   // check (module on, Full access), wired by it after recuperar (naHora); without it, only the clock dispatches. One pass
@@ -696,7 +697,11 @@ export function criarEsteira({
   }
   // The part of the phase that needs the heavy turn: the phase clock, and any time cap inside `fn`, start when it comes.
   async function naVez(numero, sinal, fn) {
-    const soltar = await pedirVez(numero, { sinal });
+    const entrada = vivas.get(numero);
+    if (vez && entrada) entrada.noPlace = true;
+    const asked = pedirVez(numero, { sinal });
+    vagaLiberou();
+    const soltar = await asked;
     const f = fases.get(numero);
     if (f) f.desde = agora();
     try { return await durante(fn, { cede: true }); } finally { soltar(); }
@@ -704,7 +709,7 @@ export function criarEsteira({
   // The heavy turn (heavy-turn.mjs), one line for every card: tests and browser only run with it. Whoever waits has no process, no `claude` slot and
   // nothing holding the server update. Returns `soltar`; the signal cut while waiting rejects with `cancelado`. Without `vez`, nobody waits.
   const pedirVez = async (numero, opcoes) => (vez ? vez.pedir(numero, opcoes) : () => {});
-  // Why the card waits for the turn now ("vez", "folga"), or null. Not for the Dev session waiting inside its own test: that one has a process, and
+  // Why the card waits for the turn now ("vez", "folga", "lugar"), or null. Not for the Dev session waiting inside its own test: that one has a process, and
   // reads messages.
   const esperaDaVez = (numero) => (fechando(Number(numero)) ? null : vez?.situacao(Number(numero))?.espera ?? null);
   // The run signal and the phase one together: either of them cuts.
@@ -825,14 +830,29 @@ export function criarEsteira({
   // A review with both sides together: two `claude` until one of them ends.
   const ehDupla = (v) => Boolean(v.juntos && !v.fechado && !v.par?.fechado);
   const emSegundoPlano = (menos) => [...vivas.values()].filter((v) => !v.comDono && v.numero !== menos);
-  // The free `claude` slots, less one for each other background card between two processes (testing, or waiting for the turn): it will ask for it.
-  const vagasDeSobra = (menos) => vagas.livres() - emSegundoPlano(menos).filter((v) => !fechando(v.numero)).length;
   // Processes of other cards that left `vivas` and have not closed yet.
   const fechandoFora = (menos) => [...rodando.keys()].filter((n) => n !== menos && !vivas.has(n)).length;
+  // How many cards this computer takes, by its last measure; never measured, 1.
+  const cardLimit = () => limitesDaMaquina(maquina).tarefas;
+  // Does this background card take one of those places? It gives its place up (`noPlace`) when it asks for the heavy turn with no `claude` open: the
+  // calculation keeps separate memory for each heavy turn. It takes one again when a stage opens (conferirVaga), or, in QA, together with the turn.
+  // On a computer that takes 1 card every live one does: nothing runs beside it, not even while it tests (machine-limits.mjs).
+  const qaWithTurn = (v) => v.etapa === "qa" && vez?.situacao(v.numero)?.com === true;
+  const occupies = (v) => cardLimit() < 2 || fechando(v.numero) || !v.noPlace || qaWithTurn(v);
+  const occupying = (menos) => emSegundoPlano(menos).filter(occupies).length + fechandoFora(menos);
+  // The places kept for the QAs that wait for the turn: as many as may get it next (one that has it hands over its place too). No new card takes them.
+  const keptForQa = (menos) => {
+    const qas = emSegundoPlano(menos).filter((v) => v.etapa === "qa"), waiting = qas.filter((v) => !occupies(v)).length;
+    return Math.min(waiting, Math.max(0, (vez?.limit() ?? 0) - qas.filter(qaWithTurn).length));
+  };
+  // The free `claude` slots, less one for each other card that has a place, or one kept for it, and is between two processes: it will ask for it.
+  const vagasDeSobra = (menos) => vagas.livres() - emSegundoPlano(menos).filter((v) => occupies(v) && !fechando(v.numero)).length - keptForQa(menos);
+  // A chat that closes frees a slot too, and a QA may be waiting only for that.
+  vagas?.onFree?.(() => vez?.review?.());
 
-  // Slots: in the background, the cards this computer takes (limitesDaMaquina), or fewer with `freios.processos` written by hand; with the owner, 1,
-  // which the background does not take (written by hand as 1, it is one card and nothing beside it). The other stage with the owner stopped on a
-  // question gives up the slot (returned for the caller to close); working, refuses. Synchronous: the caller takes the slot without await.
+  // Slots: in the background, the cards this computer takes (occupies), or fewer with `freios.processos` written by hand, which counts every live
+  // card, waiting or not (1 is one card and nothing beside it); with the owner, 1, which the background does not take. The other stage with the owner
+  // stopped on a question gives up the slot (returned for the caller to close); working, refuses. Synchronous: the caller takes the slot without await.
   function conferirVaga(numero, comDono, freios) {
     const outras = [...vivas.values()].filter((v) => v.numero !== numero);
     let ceder = [];
@@ -844,7 +864,9 @@ export function criarEsteira({
     // Without a global slot the refusal exits before returning `ceder`: the caller only preempts with the return value, so it never kills another run.
     if (vagas && vagas.livres() < 1) throw erro(409, SEM_VAGA);
     const soUm = freios.processos < 2 && resto.length > 0;
-    if (soUm || (!comDono && resto.filter((v) => !v.comDono).length >= limitesDaMaquina(maquina, { teto: freios.processos }).tarefas)) throw erro(409, SEM_VAGA);
+    // A card that goes on in the place it already has is not refused by the computer's limit.
+    const background = resto.filter((v) => !v.comDono), own = vivas.get(numero), hasPlace = Boolean(own && !own.comDono && occupies(own));
+    if (soUm || (!comDono && (background.length >= (freios.processos ?? Infinity) || (!hasPlace && background.filter(occupies).length >= cardLimit())))) throw erro(409, SEM_VAGA);
     return ceder;
   }
 
@@ -1004,8 +1026,16 @@ export function criarEsteira({
   // card folder (decision 2 of 10 Dec).
   // Each process with reported tokens (the result, or the error of one that failed) saves the `gasto` event, with the duration.
   async function umProcesso(card, etapa, entrada, { texto, sessao, primeira, pasta }) {
-    // QA tests and opens the browser from start to end: the heavy turn comes before the slot, so who waits holds neither.
-    const soltarVez = etapa === "qa" ? await pedirVez(card.numero, { sinal: entrada.parar.signal }) : null;
+    // QA tests and opens the browser from start to end: the heavy turn comes before the slot, so who waits holds neither. It only gets the turn with a
+    // place on the computer and a slot for its `claude` (`fits`): with the turn and nowhere to run, it would hold back whoever tests inside their own session.
+    let soltarVez = null;
+    if (etapa === "qa") {
+      entrada.noPlace = Boolean(vez); // also when it starts over in a new session
+      const asked = pedirVez(card.numero, { sinal: entrada.parar.signal, fits: () => cardLimit() < 2 || (occupying(card.numero) < cardLimit() && !(vagas && vagas.livres() < 1)) });
+      vagaLiberou();
+      soltarVez = await asked;
+      entrada.noPlace = false;
+    }
     // The global slot belongs to the process: taken before counting the run and released when rodarEtapa returns (process closed).
     let soltarVaga = null;
     try {
@@ -1180,7 +1210,8 @@ export function criarEsteira({
       return null;
     }
     for (const outra of conferirVaga(numero, comDono, freiosDe(card.agente))) encerrar(outra, "preemptada");
-    const entrada = { numero, etapa, pessoa: card.pessoa, comDono, parar: new AbortController(), controle: null, despacho: null, encerrada: null, ...ouvidos() };
+    // QA gets its place with the heavy turn (umProcesso): taking one while it only prepares would make the turn skip a QA that already waits.
+    const entrada = { numero, etapa, pessoa: card.pessoa, comDono, parar: new AbortController(), controle: null, despacho: null, encerrada: null, noPlace: etapa === "qa" && Boolean(vez), ...ouvidos() };
     vivas.set(numero, entrada);
     let pego = null; // this stage's dispatch, after being saved on the card
     try {
@@ -1200,6 +1231,9 @@ export function criarEsteira({
       // (check, QA, Review or the owner's decision). The message already going inside the loop does not go in the list again.
       const lidos = await eventos(banco, numero);
       const desde = lidos.findLastIndex((e) => e.tipo === "etapa");
+      // It closed with something missing and waited in the queue for a slot (reopen): the notice still has to reach the session.
+      const missing = retomar && card.sessao && !texto ? lidos.findLast((e) => e.tipo === "incompleta" || DEPOIS_DO_DEV.includes(e.tipo)) : null;
+      if (missing?.tipo === "incompleta" && missing.dados?.etapa === etapa) texto = reopenNotice(missing.dados);
       const abertas = pendentes(lidos).map((m) => m.id);
       const comResposta = (r) => (r?.origem === "dono" && r.ids?.length && !r.ids.some((id) => abertas.includes(id)) ? { ...r, respondida: true } : r);
       let retorno = etapa === "dev" ? ultimoRetorno(lidos) : null;
@@ -1374,7 +1408,7 @@ export function criarEsteira({
       if (p.travar) return travar(numero, `A etapa ${etapa} não fechou: ${p.motivo}.`, despacho);
       if (await jaReabriu(numero, etapa)) return travar(numero, `A etapa ${etapa} não fechou duas vezes: ${p.motivo}.`, despacho);
       if (entrada?.encerrada) return null;
-      return iniciar(dono, etapa, { retomar: true, substituir: entrada, dono: despacho, texto: `[Painel: a etapa ainda não fechou: ${p.motivo}. Termine o que falta antes de encerrar.]` });
+      return reopen(dono, etapa, p, despacho, entrada);
     }
     if (conferencia) return fecharQa(dono, despacho, entrada, pasta);
     if (etapa === "design") {
@@ -1577,7 +1611,7 @@ export function criarEsteira({
     // New delivery without a change: Dev is told once, in the same session. It closed again without changing anything, so it did not need to.
     if (!commit?.mudou && !entrada?.encerrada && semTrabalho(await eventos(banco, numero))) {
       await anotar(numero, "incompleta", { etapa: "dev", motivo: "nada mudou no código", semMudanca: true });
-      return iniciar(card, "dev", { retomar: true, substituir: entrada, dono: despacho, texto: SEM_MUDANCA });
+      return reopen(card, "dev", { semMudanca: true }, despacho, entrada);
     }
     // Only the last speech: it is where Dev says whether it disagrees with a finding.
     const fechou = { mudou: commit?.mudou === true, final: mascarar(resultado?.textos?.length ? resultado.textos.at(-1) : resultado?.texto, segredos()) };
@@ -1743,6 +1777,17 @@ export function criarEsteira({
     return abrirPR(card, despacho, entrada);
   }
 
+  // A stage that closed with something missing goes on in its session, with the notice of what it is. With no slot for its `claude`, the card waits in
+  // the queue, and gets the notice from the last `incompleta` event when it reopens (iniciar).
+  const reopenNotice = ({ motivo, semMudanca }) => (semMudanca ? SEM_MUDANCA : `[Painel: a etapa ainda não fechou: ${motivo}. Termine o que falta antes de encerrar.]`);
+  async function reopen(card, etapa, missing, despacho, entrada) {
+    try { return await iniciar(card, etapa, { retomar: true, substituir: entrada, dono: despacho, texto: reopenNotice(missing) }); }
+    catch (e) {
+      if (e?.status !== 409) throw e;
+      return mudar(banco, card.numero, { estado: "na-fila", etapa, retomar: true, motivo: null }, { despacho });
+    }
+  }
+
   async function abrirOuEsperar(card, prox, despacho, entrada, { daFila = false, retomar = false, abrir = (o) => iniciar(card, prox, o) } = {}) {
     if (entrada?.encerrada) return null;
     try { return await abrir({ substituir: entrada, dono: despacho }); }
@@ -1762,6 +1807,8 @@ export function criarEsteira({
   // The phase starts before everything: a level change already in progress ends and is read here, and from then on it is refused.
   async function abrirPR(card, despacho, entrada = null) {
     const numero = card.numero;
+    // Only the server works from here: the place goes to who needs one.
+    if (entrada && vivas.get(numero) === entrada) { entrada.noPlace = true; vagaLiberou(); }
     const r = await naFase(numero, "pr", async () => {
       await trocas.get(numero);
       const atual = await aindaDono(numero, despacho);
@@ -2476,13 +2523,17 @@ export function criarEsteira({
   async function despacharFila(t, { naHora = false } = {}) {
     const ms = t.getTime();
     const parados = [], arquivos = new Map();
+    // Cards back in the queue with their code written, waiting only for room to be checked: who has not started does not touch their files first.
+    // One held by its account's limit or login may take days, and holds nobody.
+    const canRunNow = (c) => !(c.retomarEm && new Date(c.retomarEm).getTime() > ms) && (noDeepseek(c) || !semLogin.has(contaDe(c)));
+    const waiting = await listarCards(banco, { estados: ["na-fila"], fila: true }), written = waiting.filter((c) => CONFERENCIAS.includes(c.etapa) && canRunNow(c)).map((c) => c.numero);
     let cheio = null, medida; // cheio: why no other background card gets in on this pass (ESPERA)
     const esperar = async (card, motivo) => {
       if (card.motivo !== motivo) await mudar(banco, card.numero, { motivo }, { despacho: card.despacho ?? undefined, de: ["na-fila"] });
     };
     // The expired login and the limit explain more than the queue: they stay.
     const segurar = (card) => (card.motivo == null || ehEspera(card.motivo) ? esperar(card, cheio) : null);
-    for (const card of await listarCards(banco, { estados: ["na-fila"], fila: true })) {
+    for (const card of waiting) {
       if (card.retomarEm && new Date(card.retomarEm).getTime() > ms) continue;
       if (naHora && voltaram.has(card.numero)) continue;
       if (vagas && vagas.livres() < 1) return;
@@ -2507,14 +2558,17 @@ export function criarEsteira({
       const emFundo = () => [...vivas.values()].filter((v) => !v.comDono && v.numero !== card.numero).map((v) => v.numero);
       const andando = comDono ? [] : emFundo();
       if (!comDono) {
-        const outro = await quemEstaNoCaminho(card, [...andando, ...parados], arquivos);
+        const outro = await quemEstaNoCaminho(card, written.includes(card.numero) ? andando : [...andando, ...parados, ...written.filter((n) => !andando.includes(n) && !parados.includes(n))], arquivos);
         if (outro) { await esperar(card, motivoDaEspera(outro)); parados.push(card.numero); continue; }
         if (andando.length) {
           if (medida === undefined) { medida = await Promise.resolve(recursos({ cpu: true })).catch(() => null); if (medida?.total > 0 && medida.nucleos > 0) maquina = medida; }
           // One `claude` slot stays for the chat, and the one a review with both sides took is not the owner's. Whoever just started does not yet use
           // the memory it will use.
           const acabouDePartir = partida && partida.numero !== card.numero && ms - partida.em < ENTRE_PARTIDAS;
-          if (andando.length + fechandoFora(card.numero) >= limitesDaMaquina(medida, { teto: freios.processos }).tarefas
+          // Live cards stop at twice what the computer takes: past that, they would only pile up at the tests.
+          const { tarefas } = limitesDaMaquina(medida);
+          if (occupying(card.numero) + keptForQa(card.numero) >= tarefas || andando.length >= 2 * tarefas
+            || andando.length + fechandoFora(card.numero) >= (freios.processos ?? Infinity)
             || (vagas && vagasDeSobra(card.numero) < 2 + emSegundoPlano(card.numero).filter(ehDupla).length)) cheio = ESPERA.lugar;
           else if (acabouDePartir) { cheio = ESPERA.partida; despertarEm(ENTRE_PARTIDAS - (ms - partida.em)); }
           else if (!cabeOutroCard(medida)) cheio = ESPERA.folga;
@@ -2526,7 +2580,9 @@ export function criarEsteira({
       // Another card started while this one was being checked (the tick pass and the wake-up one together): stays for the next pass.
       if (!comDono && emFundo().some((n) => !andando.includes(n))) { cheio = ESPERA.partida; await segurar(card); continue; }
       const soUm = freios.processos < 2 && vivos.length > 0;
-      if (soUm || (!comDono && emFundo().length + fechandoFora(card.numero) >= (freios.processos ?? Infinity))) { if (!comDono) { cheio = ESPERA.lugar; await segurar(card); } continue; }
+      // Asked again: during the measure, a card that only waited may have taken its place.
+      const taken = andando.length > 0 && occupying(card.numero) + keptForQa(card.numero) >= cardLimit();
+      if (soUm || (!comDono && (taken || emFundo().length + fechandoFora(card.numero) >= (freios.processos ?? Infinity)))) { if (!comDono) { cheio = ESPERA.lugar; await segurar(card); } continue; }
       if (vivas.has(card.numero) || fechando(card.numero) || respondendoAgora.has(card.numero)) continue;
       // A stage with the owner only gets in with their slot free: the tick never takes the owner off another card.
       if (comDono && vivos.some((v) => v.comDono)) continue;
