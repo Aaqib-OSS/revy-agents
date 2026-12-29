@@ -312,6 +312,56 @@ test('route: limit with reset time offers the wait; asking keeps the same messag
   assert.equal((await a.post('/api/conversas/cancelar-espera', { conversa: CONVERSA })).status, 200, 'cancelling with nothing waiting is not an error');
 });
 
+// New message (also with another model, by the agent route), stop and Cancel end the wait: the next tick sends nothing.
+for (const [como, rota, corpo] of [
+  ['a new message', '/api/claude-code/mensagem', { texto: 'esquece, faz outra coisa', conversa: CONVERSA }],
+  ['a message with another model', '/api/agente/mensagem', { texto: 'agora com outro modelo', conversa: CONVERSA }],
+  ['stopping the chat', '/api/claude-code/cancelar', { conversa: CONVERSA }],
+  ['stopping the agent chat', '/api/agente/cancelar', { conversa: CONVERSA }],
+  ['the Cancel button', '/api/conversas/cancelar-espera', { conversa: CONVERSA }],
+]) {
+  test(`route: ${como} cancels the wait`, async (t) => {
+    const voltaEm = Date.now() + 3_600_000, chamadas = [];
+    let relogio = Date.now(), limitado = true;
+    const enviar = async (a) => {
+      chamadas.push(a.texto);
+      if (limitado) throw Object.assign(new Error('O Claude bateu o limite semanal da assinatura.'), { status: 429, voltaEm, podeEsperar: true });
+      return { mensagem: 'feito', custo: null, modelo: 'claude-code', uso: null };
+    };
+    const guardadas = esperasNaMemoria();
+    const conversas = { donaDe: async () => 'ana', daPessoa: async (id, p) => (p === 'ana' ? { id } : null), registrar: async () => {} };
+    const a = await subir(t, { ana: { dono: true } }, falsoCC({ enviar }), 'ana', { guardadasDoChat: guardadas, agora: () => relogio, conversas });
+    assert.equal((await a.post('/api/claude-code/mensagem', { texto: 'faça o relatório', conversa: CONVERSA })).status, 429);
+    assert.equal((await a.post('/api/conversas/esperar', { conversa: CONVERSA })).status, 200);
+    limitado = false;
+    await a.post(rota, corpo);
+    assert.equal(await guardadas.daConversa('ana', CONVERSA), null);
+    const antes = chamadas.length;
+    relogio = voltaEm;
+    await a.s.esperasDoChat.tique();
+    assert.equal(chamadas.length, antes, 'the tick after the cancel sends nothing');
+  });
+}
+
+test('route: asking to wait in another chat replaces the first, after warning which one', async (t) => {
+  const OUTRA = '22222222-2222-4222-8222-222222222222';
+  const voltaEm = Date.now() + 3_600_000;
+  const enviar = async () => { throw Object.assign(new Error('O Claude bateu o limite semanal da assinatura.'), { status: 429, voltaEm, podeEsperar: true }); };
+  const guardadas = esperasNaMemoria();
+  const conversas = { donaDe: async () => 'ana', daPessoa: async (id, p) => (p === 'ana' ? { id, titulo: id === CONVERSA ? 'Relatório' : 'Outra' } : null), registrar: async () => {} };
+  const a = await subir(t, { ana: { dono: true } }, falsoCC({ enviar }), 'ana', { guardadasDoChat: guardadas, conversas });
+  for (const c of [CONVERSA, OUTRA]) await a.post('/api/claude-code/mensagem', { texto: 'oi', conversa: c });
+  assert.equal((await a.post('/api/conversas/esperar', { conversa: CONVERSA })).status, 200);
+  const aviso = await a.post('/api/conversas/esperar', { conversa: OUTRA });
+  assert.equal(aviso.status, 409);
+  assert.deepEqual(await aviso.json(), { outra: { conversa: CONVERSA, titulo: 'Relatório', retomarEm: voltaEm } });
+  assert.ok(await guardadas.daConversa('ana', CONVERSA), 'the warning alone changes nothing');
+  const trocou = await a.post('/api/conversas/esperar', { conversa: OUTRA, substituir: true });
+  assert.deepEqual(await trocou.json(), { retomarEm: voltaEm, deixouDeEsperar: CONVERSA });
+  assert.equal(await guardadas.daConversa('ana', CONVERSA), null);
+  assert.ok(await guardadas.daConversa('ana', OUTRA));
+});
+
 test('route: limit without reset time does not offer the wait', async (t) => {
   const a = await subir(t, { ana: { dono: true } }, falsoCC({ enviar: async () => { throw Object.assign(new Error('O Claude bateu o limite de uso da assinatura. Até lá, troque o modelo da conversa.'), { status: 429 }); } }), 'ana', { guardadasDoChat: esperasNaMemoria() });
   const e = await a.post('/api/claude-code/mensagem', { texto: 'oi', conversa: CONVERSA });

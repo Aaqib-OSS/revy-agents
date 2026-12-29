@@ -198,7 +198,7 @@ const comprimir = criarCompressao();
 // All the rest of site/public/ goes out by extension, with a session. Html only through the PAGINAS table.
 const TIPOS = {
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
 };
 // Dashboard image built in JS (character, icon) takes no `?v=`: instead of `no-store`, it stays kept one day and another
 // week serving while the browser checks behind, with ETag so the check returns 304 without body.
@@ -504,6 +504,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
       catch (e) { console.error(`Painel: a nota da espera não entrou na conversa ${t.conversa}: ${e?.message ?? e}`); }
     },
   });
+  // A new message, another model or Stop ends the chat's wait; a database failure does not stop the request.
+  const largarEspera = (quem, conversa) => (typeof conversa === 'string' ? esperasDoChat.cancelar(quem, conversa.toLowerCase()).catch((e) => console.error(`Painel: a espera da conversa ${conversa} não foi cancelada: ${e?.message ?? e}`)) : null);
   // What an agent has midway, for delete to wait: an open card of its or a turn (chat, resume, routine, Telegram).
   const trabalhoDoAgente = async (id) => {
     const card = esteiraLigada() ? (await listarCards(bancoEsteira, { agente: id })).find((c) => c.estado !== 'feito' && c.estado !== 'cancelado') : null;
@@ -1864,7 +1866,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
           const t = limitadas.get(chave);
           if (!t) return json(409,{erro:SEM_LIMITE_PARA_ESPERAR});
           const r = await esperasDoChat.pedir({pessoa:quem,conversa:id,retomarEm:t.voltaEm,turno:t,substituir:dados.substituir === true});
-          if (r.outra) return json(409,{outra:r.outra});
+          if (r.outra) { const titulo = (await conversas.daPessoa(r.outra.conversa, quem).catch(() => null))?.titulo; return json(409,{outra:{conversa:r.outra.conversa,...(titulo && {titulo}),retomarEm:r.outra.retomarEm}}); }
           limitadas.delete(chave);
           return json(200,{retomarEm:t.voltaEm,...(r.deixou && {deixouDeEsperar:r.deixou})});
         }
@@ -1978,12 +1980,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
         // Stop button: the only way to cut a turn. Closing the tab or going to another screen does not stop the agent.
         if (caminho === '/api/agente/cancelar') {
           if (typeof dados.conversa === 'string' && !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
+          await largarEspera(dono(),dados.conversa);
           // A turn this start is still resuming (waiting for the gateway or the resend): Stop applies to it too.
           return json(200,{cancelado:agente.cancelar({conversa:dados.conversa,pessoa:sessaoAtual.pessoa ?? undefined}) || (typeof dados.conversa === 'string' && retomada.cancelar(dono(),dados.conversa))});
         }
         if (caminho === '/api/claude-code/cancelar') {
           if (!ehDono()) throw erro(403,'Só o dono usa o Claude.');
           if (typeof dados.conversa !== 'string' || !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
+          await largarEspera(dono(),dados.conversa);
           const c = claudeCode.cancelar({conversa:dados.conversa,pessoa:dono()});
           return json(200,c?.fechando ? {cancelado:false,fechando:true} : {cancelado:c || retomada.cancelar(dono(),dados.conversa)});
         }
@@ -2085,7 +2089,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
           if (esteiraLigada() && await rotasEsteira.ehDeCard(dados.conversa)) throw erro(409,DO_CARD);
           const quem = dono(), pedidoEm = agora(), conversaDoTurno = typeof dados.conversa === 'string' ? dados.conversa.toLowerCase() : null;
           // The conversation moved on: a limit from before can no longer be waited for.
-          if (conversaDoTurno) limitadas.delete(`${quem}:${conversaDoTurno}`);
+          if (conversaDoTurno) { limitadas.delete(`${quem}:${conversaDoTurno}`); await largarEspera(quem,conversaDoTurno); }
           // With `agente`: the entry comes from the registry; model and effort are the conversation's, as on Revy.
           const motor = await motorDaConversa(dados,quem);
           // The open source agent runs with the model, the effort and the account of its card, whatever the page sent.
@@ -2164,6 +2168,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
           const naMaquina = !doTunel(pedido) && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(pedido.socket.remoteAddress);
           const navegador = dados.navegador === 'meu' && !naMaquina ? 'escritorio' : dados.navegador;
           const quem = dono();
+          // Another model (the gateway one) in a chat waiting for the Claude limit: the person chose not to wait.
+          await largarEspera(quem,dados.conversa);
           // With `agente`: the entry comes from the agent registry; model and effort are the conversation's, as on Revy.
           const motor = await motorDaConversa(dados,quem);
           if (motor?.soClaudeCode) throw erro(409,'Esse modelo não roda neste agente. Escolha outro no seletor.');

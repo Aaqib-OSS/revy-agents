@@ -1350,6 +1350,28 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
    comes right below, on the owner speeches' side. */
 .cv-msg.user.nao-lida .cv-corpo{outline:1.5px dashed color-mix(in srgb,var(--warn) 70%,transparent);outline-offset:2px}
 .cv-continuar.cv-mandar{display:flex;flex-direction:column;align-items:flex-end;margin:0 0 calc(12*var(--u))}
+/* "Continue when it resets" (chat-wait.mjs): the wait button beside "Try again", the warning when another chat already waits and the
+   banner by the field while waiting. Figtree, the font of the card's design (fonts/OFL-figtree.txt). */
+@font-face{font-family:Figtree;src:url(/fonts/figtree.woff2) format('woff2');font-weight:100 900;font-display:swap}
+.cv-esperar-acoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:calc(8*var(--u))}
+.editor-page .cv-esperar-acoes .cv-continuar-botao,.cv-esperar-outra,.cv-espera{font-family:Figtree,var(--font-body)}
+.editor-page .cv-esperar-acoes .cv-continuar-botao{display:inline-flex;align-items:center;gap:calc(8*var(--u))}
+.editor-page .cv-continuar-botao.secundario{background:var(--raised);border-color:var(--line);color:var(--text)}
+.editor-page .cv-continuar-botao.secundario:hover{background:var(--hover);border-color:var(--line)}
+.cv-esperar-botao svg,.cv-espera-icone svg{width:calc(16*var(--u));height:calc(16*var(--u));fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.cv-esperar-outra{max-width:52ch;padding:calc(12*var(--u)) calc(16*var(--u));border:1px solid var(--line);border-radius:calc(10*var(--u));background:var(--surface);font-size:calc(14*var(--u));text-align:left}
+.cv-esperar-outra p{margin:0 0 calc(12*var(--u))}
+.cv-esperar-outra strong{font-weight:600}
+.cv-esperar-outra .cv-esperar-acoes{justify-content:flex-start}
+.cv-espera{display:flex;align-items:center;gap:calc(12*var(--u));min-height:calc(44*var(--u));padding:calc(4*var(--u)) calc(4*var(--u)) calc(4*var(--u)) calc(16*var(--u));margin-bottom:calc(8*var(--u));border:1px solid var(--line);border-radius:calc(10*var(--u));background:var(--surface);font-size:calc(14*var(--u))}
+.cv-espera[hidden]{display:none}
+.cv-espera-icone{display:flex;flex:none;color:var(--warn)}
+.cv-espera p{flex:1;min-width:0;margin:0}
+.cv-espera strong{font-weight:600;font-variant-numeric:tabular-nums}
+.cv-espera-cancelar{flex:none;min-height:calc(36*var(--u));padding:0 calc(16*var(--u));border:1px solid transparent;border-radius:calc(8*var(--u));background:none;color:var(--text);font:inherit;font-size:calc(13.5*var(--u));font-weight:600;cursor:pointer}
+.cv-espera-cancelar:hover{background:var(--raised)}
+@media (pointer:coarse){.cv-espera-cancelar{min-height:calc(44*var(--u))}}
+@media (max-width:600px){.cv-espera{padding-left:calc(12*var(--u))}}
 .cv-nao-lida-dica{margin:0 0 calc(8*var(--u));font-size:calc(12.5*var(--u));color:var(--text-muted)}
 /* A question of a turn that failed: the same dashed mark, and the foot says it went unanswered and why, with a --warn dot
    (color never goes alone: the sentence says). The reason is the server's; a long sentence wraps at up to 60ch, right aligned. */

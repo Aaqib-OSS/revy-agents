@@ -3552,4 +3552,12 @@ export default {
   "Não deu para conectar. Tente de novo.": "Couldn't connect. Try again.",
   "Ele para de trabalhar agora. As tarefas que estão nele ficam paradas até você conectar o mesmo computador de novo.": "It stops working now. Tasks on it stay stopped until you connect the same computer again.",
   "Ele roda qualquer comando no computador em que trabalha, sem trava.": "It runs any command on the computer it works on, with no lock.",
+  // Chat waiting for the Claude limit (chat-wait.mjs)
+  "Continuar quando voltar": "Continue when it resets",
+  "Esperar nesta": "Wait in this one",
+  "Esperando até {0} para mandar sua mensagem de novo. Uma mensagem nova cancela.": "Waiting until {0} to send your message again. A new message cancels.",
+  "O limite ainda vale; espero até {0}. Uma mensagem nova cancela.": "The limit is still on; waiting until {0}. A new message cancels.",
+  "A conversa {0} já está esperando o limite voltar. Só uma conversa espera por vez: se esta esperar, aquela para de esperar.": "The chat {0} is already waiting for the limit to reset. Only one chat waits at a time: if this one waits, that one stops waiting.",
+  "Outra conversa já está esperando o limite voltar. Só uma conversa espera por vez: se esta esperar, aquela para de esperar.": "Another chat is already waiting for the limit to reset. Only one chat waits at a time: if this one waits, that one stops waiting.",
+  "Esperando o limite voltar": "Waiting for the limit to reset",
 };
