@@ -1008,9 +1008,12 @@ test('mandarNaPadrao: gustavocardoso/x → origin main gets commit and PR is clo
   const url = 'https://github.com/gustavocardoso/crm/pull/3';
   const { origem, cl, gh } = entrega(t, { lista: `${url}\n` });
   const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  const mainAntes = git(origem, 'rev-parse', 'main');
   writeFileSync(join(p.cwd, 'm.txt'), '1\n');
   const r = await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: { esteira: { donosMain: ['gustavocardoso'], orgsBarradas: ['AcmeLabs'] } }, resumo: 'Add m' });
   assert.equal(r.main, 'main'); assert.equal(r.commit, git(origem, 'rev-parse', '--short=7', 'main'));
+  // What main was before the push: the main watch compares the checks with it (main-watch.mjs).
+  assert.equal(r.antes, mainAntes);
   assert.equal(r.commitInteiro, git(origem, 'rev-parse', 'main')); assert.equal(r.commitInteiro.length, 40);
   assert.ok(git(origem, 'ls-tree', '--name-only', 'main').split('\n').includes('m.txt'));
   const [fechar] = comando(gh, 'pr', 'close');
@@ -1202,6 +1205,53 @@ test('mandarNaPadrao: refused after main moved, the card goes back to the commit
   assert.ok((await cl.entregarCard({ conversa: CONVERSA, titulo: 'card', corpo: 'x' })).pr);
   assert.equal((await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: CLIENTE_DA_MAIN })).main, 'main');
   assert.equal(git(origem, 'show', 'main:m.txt'), '2'); assert.equal(git(origem, 'show', 'main:n.txt'), 'n');
+});
+
+// GitHub's own words, in branch protection and in rulesets.
+const PROTECTED = ['remote: error: GH006: Protected branch update failed for refs/heads/main.', 'remote: error: GH013: Repository rule violations found for refs/heads/main.'];
+async function sendToProtectedMain(t, { merge = { status: 0, stdout: '', stderr: '' }, view = { state: 'MERGED', mergeCommit: { oid: 'a'.repeat(40) } }, methods = {}, open = true, words = PROTECTED[0] } = {}) {
+  const { origem, cl, c, gh } = entrega(t, { saida: {
+    'pr merge': merge, 'pr view': { status: 0, stdout: JSON.stringify(view), stderr: '' }, 'repo view': { status: 0, stdout: JSON.stringify(methods), stderr: '' },
+  } });
+  const p = await cl.preparar({ conversa: CONVERSA, repo: { nome: 'crm', slug: 'gustavocardoso/crm' }, titulo: 'card' });
+  writeFileSync(join(p.cwd, 'm.txt'), '1\n');
+  await cl.commitarCard({ conversa: CONVERSA, resumo: 'Add m' });
+  if (open) await cl.entregarCard({ conversa: CONVERSA, titulo: 'card', corpo: 'x' });
+  const tested = git(p.cwd, 'rev-parse', 'HEAD'), other = join(c.tmp, 'other-main');
+  git(c.tmp, 'clone', '-q', origem, other); git(other, 'config', 'user.email', 'o@x.invalid'); git(other, 'config', 'user.name', 'o'); git(other, 'config', 'commit.gpgsign', 'false');
+  writeFileSync(join(other, 'n.txt'), 'n\n'); git(other, 'add', '-A'); git(other, 'commit', '-q', '-m', 'main moves'); git(other, 'push', '-q', 'origin', 'main');
+  const main = git(origem, 'rev-parse', 'main');
+  writeFileSync(join(origem, 'hooks', 'pre-receive'), `#!/bin/sh\nwhile read o n ref; do\n  if [ "$ref" = "refs/heads/main" ]; then echo "${words}" >&2; exit 1; fi\ndone\nexit 0\n`, { mode: 0o755 });
+  const sent = await cl.mandarNaPadrao({ conversa: CONVERSA, cliente: { esteira: { donosMain: ['gustavocardoso'], orgsBarradas: [] } } });
+  assert.equal(git(p.cwd, 'rev-parse', 'HEAD'), tested, 'the card stays on the commit of its PR');
+  return { sent, gh, tested, main };
+}
+
+test('mandarNaPadrao: a protected main takes the card through its PR, at the commit that was tested', async (t) => {
+  for (const words of PROTECTED) {
+    const { sent, gh, tested, main } = await sendToProtectedMain(t, { words, methods: { squashMergeAllowed: true, mergeCommitAllowed: true, rebaseMergeAllowed: true } });
+    assert.deepEqual(sent, { main: 'main', commit: 'a'.repeat(7), antes: main, commitInteiro: 'a'.repeat(40) });
+    assert.deepEqual(comando(gh, 'pr', 'merge'), [['pr', 'merge', URL_PR, '--repo', 'gustavocardoso/crm', '--squash', '--match-head-commit', tested]]);
+    assert.equal(comando(gh, 'pr', 'close').length, 0);
+  }
+});
+
+test('mandarNaPadrao: on a protected main, the way to merge is one the repo allows', async (t) => {
+  for (const [methods, flag] of [[{ squashMergeAllowed: false, mergeCommitAllowed: true, rebaseMergeAllowed: true }, '--merge'], [{ squashMergeAllowed: false, mergeCommitAllowed: false, rebaseMergeAllowed: true }, '--rebase'], [{}, '--squash']]) {
+    const { gh } = await sendToProtectedMain(t, { methods });
+    assert.equal(comando(gh, 'pr', 'merge')[0][5], flag);
+  }
+});
+
+test('mandarNaPadrao: a protected main that also refuses the PR gives the reason, and a merge whose answer got lost still counts', async (t) => {
+  const merge = { status: 1, stdout: '', stderr: 'X Pull request is not mergeable: the base branch policy prohibits the merge.' };
+  const refused = (await sendToProtectedMain(t, { merge, view: { state: 'OPEN', mergeCommit: null } })).sent;
+  assert.match(refused.erro, /^Não enviei para a main: .*base branch policy prohibits the merge/); assert.equal(refused.main, undefined);
+  // A merge queue: gh ends well, and the PR is still open.
+  assert.match((await sendToProtectedMain(t, { view: { state: 'OPEN', mergeCommit: null } })).sent.erro, /ainda não juntou a PR/);
+  assert.equal((await sendToProtectedMain(t, { merge })).sent.commitInteiro, 'a'.repeat(40));
+  const none = await sendToProtectedMain(t, { open: false });
+  assert.match(none.sent.erro, /protegida/); assert.equal(comando(none.gh, 'pr', 'merge').length, 0);
 });
 
 test('entregarCard on brain: uses brain origin, without gate or merge', async (t) => {
