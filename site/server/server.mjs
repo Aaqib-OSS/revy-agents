@@ -1349,7 +1349,9 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
               // Conversation with tasks: they and the notices already come ready (the same as /api/esteira/conversa, which the screen rereads).
               const comChat = ehDono() && gravada.agente && esteiraLigada() && chatLigado(raiz, gravada.agente);
               const doChat = comChat ? traduzirResposta(idioma(), '/api/esteira/conversa', await rotasEsteira.ler('/api/esteira/conversa',new URLSearchParams({conversa:umaId}),{dono:dono()})) : null;
-              return json(200,{conversa:{id:gravada.id ?? umaId.toLowerCase(),...(ehDono() && gravada.agente && {agente:gravada.agente}),...doChat}});
+              // Waiting for the Claude limit (chat-wait.mjs): the screen redraws "Waiting until <time>" (`deNovo`: the limit was still on).
+              const espera = ehDono() ? await esperasDoChat.daConversa(dono(),umaId.toLowerCase()).catch(() => null) : null;
+              return json(200,{conversa:{id:gravada.id ?? umaId.toLowerCase(),...(ehDono() && gravada.agente && {agente:gravada.agente}),...doChat,...(espera && {espera})}});
             }
             // ?com=<conversation>: the one the page has open or a link asks for comes too, even if older than the list.
             const com = busca.get('com');

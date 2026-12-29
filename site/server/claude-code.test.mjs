@@ -278,7 +278,9 @@ test('route: limit with reset time offers the wait; asking keeps the same messag
     return { mensagem: 'feito', custo: null, modelo: 'claude-code', uso: null };
   };
   const guardadas = esperasNaMemoria();
-  const a = await subir(t, { ana: { dono: true }, bia: { dono: true } }, falsoCC({ enviar }), 'ana', { guardadasDoChat: guardadas, agora: () => relogio });
+  // The conversation is ana's in the history (no Postgres here): only what the routes ask.
+  const conversas = { donaDe: async () => 'ana', daPessoa: async (id, p) => (p === 'ana' ? { id } : null), registrar: async () => {} };
+  const a = await subir(t, { ana: { dono: true }, bia: { dono: true } }, falsoCC({ enviar }), 'ana', { guardadasDoChat: guardadas, agora: () => relogio, conversas });
   const e = await a.post('/api/claude-code/mensagem', { texto: 'faça o relatório', conversa: CONVERSA, anexos: ['planilha.csv'], esforco: 'low' });
   assert.equal(e.status, 429);
   assert.deepEqual(await e.json(), { erro: 'O Claude bateu o limite semanal da assinatura. Até lá, troque o modelo da conversa.', voltaEm, podeEsperar: true });
@@ -293,6 +295,8 @@ test('route: limit with reset time offers the wait; asking keeps the same messag
   const r = await a.post('/api/conversas/esperar', { conversa: CONVERSA });
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { retomarEm: voltaEm });
+  const lida = async () => (await (await a.get(`/api/conversas?id=${CONVERSA}`)).json()).conversa.espera;
+  assert.deepEqual(await lida(), { retomarEm: voltaEm, deNovo: false }, 'opening the conversation shows the wait');
   assert.equal((await a.post('/api/conversas/esperar', { conversa: CONVERSA })).status, 409, 'the limited message was used');
   limitado = false;
   await a.s.esperasDoChat.tique();
@@ -304,6 +308,7 @@ test('route: limit with reset time offers the wait; asking keeps the same messag
   assert.deepEqual(chamadas[1].anexos, ['planilha.csv']);
   assert.equal(chamadas[1].esforco, 'low');
   assert.equal(await guardadas.daConversa('ana', CONVERSA), null);
+  assert.equal(await lida(), undefined, 'sent: the wait is gone from the conversation');
   assert.equal((await a.post('/api/conversas/cancelar-espera', { conversa: CONVERSA })).status, 200, 'cancelling with nothing waiting is not an error');
 });
 
