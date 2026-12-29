@@ -12,7 +12,7 @@ import { nomeDoTipo, PRIMEIROS } from "../../site/public/agent-form.mjs";
 
 test("lerModelos returns engine models, and each passes validarAgente", () => {
   const m = lerModelos();
-  assert.deepEqual(m.map((x) => x.id).sort(), ["anuncios", "apresentacoes", "atendimento", "cardapio", "contas-do-mes", "contratos", "instagram", "language-practice", "lembretes", "nutricionista", "pesquisador", "planilhas", "professor", "propostas", "release-notes", "reunioes", "secretaria", "tarefas", "vagas", "viagens"]);
+  assert.deepEqual(m.map((x) => x.id).sort(), ["anuncios", "apresentacoes", "atendimento", "cardapio", "contas-do-mes", "contratos", "game-master", "instagram", "language-practice", "lembretes", "nutricionista", "pesquisador", "planilhas", "professor", "propostas", "release-notes", "reunioes", "secretaria", "tarefas", "vagas", "viagens"]);
   for (const x of m) assert.doesNotThrow(() => validarAgente({ nome: x.nome, personagem: x.personagem, faz: x.faz, instrucoes: x.instrucoes, contas: x.contas }));
   const s = modeloPorId("secretaria");
   assert.deepEqual(s.contas, ["gmail", "googlecalendar"]);
@@ -147,6 +147,11 @@ test("language-practice is a bilingual template with no connected accounts or ro
   for (const language of ["pt", "en"]) {
     const model = modeloPorId("language-practice", undefined, language);
     assert.equal(model.personagem, "professor");
+
+test("game-master is a bilingual template with no connected accounts or routine", () => {
+  for (const language of ["pt", "en"]) {
+    const model = modeloPorId("game-master", undefined, language);
+    assert.equal(model.personagem, "ideias");
     assert.deepEqual(model.contas, []);
     assert.equal(model.aprende, true);
     assert.equal(model.rotina, undefined);
@@ -155,4 +160,6 @@ test("language-practice is a bilingual template with no connected accounts or ro
   assert.match(modeloPorId("release-notes", undefined, "en").instrucoes, /Never publish, tag, commit or comment/);
 
   assert.doesNotMatch(modeloPorId("language-practice", undefined, "en").instrucoes, /[^\x00-\x7f]/);
+
+  assert.doesNotMatch(modeloPorId("game-master", undefined, "en").instrucoes, /[^\x00-\x7f]/);
 });
