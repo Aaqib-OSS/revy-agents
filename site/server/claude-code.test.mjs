@@ -279,7 +279,7 @@ test('route: limit with reset time offers the wait; asking keeps the same messag
   };
   const guardadas = esperasNaMemoria();
   // The conversation is ana's in the history (no Postgres here): only what the routes ask.
-  const conversas = { donaDe: async () => 'ana', daPessoa: async (id, p) => (p === 'ana' ? { id } : null), registrar: async () => {} };
+  const conversas = { donaDe: async () => 'ana', daPessoa: async (id, p) => (p === 'ana' ? { id } : null), registrar: async () => {}, listar: async () => [] };
   const a = await subir(t, { ana: { dono: true }, bia: { dono: true } }, falsoCC({ enviar }), 'ana', { guardadasDoChat: guardadas, agora: () => relogio, conversas });
   const e = await a.post('/api/claude-code/mensagem', { texto: 'faça o relatório', conversa: CONVERSA, anexos: ['planilha.csv'], esforco: 'low' });
   assert.equal(e.status, 429);
@@ -297,6 +297,9 @@ test('route: limit with reset time offers the wait; asking keeps the same messag
   assert.deepEqual(await r.json(), { retomarEm: voltaEm });
   const lida = async () => (await (await a.get(`/api/conversas?id=${CONVERSA}`)).json()).conversa.espera;
   assert.deepEqual(await lida(), { retomarEm: voltaEm, deNovo: false }, 'opening the conversation shows the wait');
+  const lista = await a.get('/api/conversas');
+  assert.equal(lista.status, 200, 'the sidebar list loads while a chat waits');
+  assert.deepEqual((await lista.json()).espera, { conversa: CONVERSA, retomarEm: voltaEm }, 'the list says which chat waits');
   assert.equal((await a.post('/api/conversas/esperar', { conversa: CONVERSA })).status, 409, 'the limited message was used');
   limitado = false;
   await a.s.esperasDoChat.tique();
@@ -309,6 +312,7 @@ test('route: limit with reset time offers the wait; asking keeps the same messag
   assert.equal(chamadas[1].esforco, 'low');
   assert.equal(await guardadas.daConversa('ana', CONVERSA), null);
   assert.equal(await lida(), undefined, 'sent: the wait is gone from the conversation');
+  assert.equal((await (await a.get('/api/conversas')).json()).espera, undefined, 'sent: the list has no wait');
   assert.equal((await a.post('/api/conversas/cancelar-espera', { conversa: CONVERSA })).status, 200, 'cancelling with nothing waiting is not an error');
 });
 

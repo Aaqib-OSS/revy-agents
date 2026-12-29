@@ -11,6 +11,7 @@ export function esperasNaMemoria() {
     },
     async cancelar(pessoa, conversa) { if (linhas.get(conversa)?.pessoa === pessoa) linhas.delete(conversa); },
     async daConversa(pessoa, conversa) { const w = linhas.get(conversa); return w?.pessoa === pessoa ? { retomarEm: w.retomarEm, deNovo: w.deNovo } : null; },
+    async daPessoa(pessoa) { const w = [...linhas.values()].find((x) => x.pessoa === pessoa && x.estado === 'waiting'); return w ? { conversa: w.conversa, retomarEm: w.retomarEm } : null; },
     async tomarVencidas(agora) { return [...linhas.values()].filter((w) => w.estado === 'waiting' && w.retomarEm <= agora).map((w) => { w.estado = 'sending'; return { ...w }; }); },
     async reagendar(pessoa, conversa, retomarEm) { const w = linhas.get(conversa); if (w?.estado === 'sending') Object.assign(w, { estado: 'waiting', retomarEm, deNovo: true }); },
     async apagar(pessoa, conversa) { linhas.delete(conversa); },

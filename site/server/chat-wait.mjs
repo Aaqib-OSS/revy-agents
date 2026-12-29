@@ -72,6 +72,7 @@ export function criarEsperas({ guardadas, agora = Date.now, rodar, gravar, anota
     pedir: (pedido) => guardadas.pedir(pedido),
     cancelar: (pessoa, conversa) => guardadas.cancelar(pessoa, conversa),
     daConversa: (pessoa, conversa) => guardadas.daConversa(pessoa, conversa),
+    daPessoa: (pessoa) => guardadas.daPessoa(pessoa),
     async tique() {
       for (const w of await guardadas.tomarVencidas(agora())) {
         try { await mandar(w); } catch (e) { log(`Painel: a conversa ${w.conversa} não continuou depois do limite: ${e?.message ?? e}`); }
