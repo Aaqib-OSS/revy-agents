@@ -2461,12 +2461,12 @@ const ID_DE_AGENTE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 // Requests go out together: /api/agentes, the ?abrir= conversation and the address agent's list do not wait for each other
 // (before there were three round trips in line). Only the list of an agent the ?abrir= conversation revealed waits for the conversation.
 // The ?abrir= conversation's tasks already come in the same response: opening does not ask again (conferirConversa).
-let lidasNaAbertura = null, popupPedido = 0, linkSemLeitura = false; // linkSemLeitura: a read failed, so not finding the link's chat proves nothing
+let lidasNaAbertura = null, esperaNaAbertura = null, popupPedido = 0, linkSemLeitura = false; // linkSemLeitura: a read failed, so not finding the link's chat proves nothing
 async function resolverAgente(pedido, abrirId) {
   const doEndereco = pedido && pedido !== 'revy' && ID_DE_AGENTE.test(pedido) ? pedido : null;
   const registroP = pedir('/api/agentes', undefined, undefined, { junto: true });
   // undefined: the conversation is not this person's (the address counts); null: Revy's conversation.
-  const daConversaP = abrirId ? pedir(`/api/conversas?id=${encodeURIComponent(abrirId)}`).then(r => { if (Array.isArray(r.conversa.tarefas)) lidasNaAbertura = r.conversa; return r.conversa.agente ?? null; }, e => { if (e.status !== 404) linkSemLeitura = true; }) : null;
+  const daConversaP = abrirId ? pedir(`/api/conversas?id=${encodeURIComponent(abrirId)}`).then(r => { if (Array.isArray(r.conversa.tarefas)) lidasNaAbertura = r.conversa; esperaNaAbertura = { id: abrirId.toLowerCase(), espera: r.conversa.espera ?? null }; return r.conversa.agente ?? null; }, e => { if (e.status !== 404) linkSemLeitura = true; }) : null;
   const listaP = doEndereco ? lerHist(doEndereco, true) : null;
   let registro;
   try { registro = (await registroP).agentes; } catch (e) { if (e.status !== 403) linkSemLeitura = true; return null; }
@@ -2611,7 +2611,7 @@ async function abrir() {
     } else inicio();
     rolar(true);
     trocouConversa();
-    paginaPronta = true; lidasNaAbertura = null; lerBolinhas(true); guardarCedo();
+    paginaPronta = true; lidasNaAbertura = null; esperaNaAbertura = null; lerBolinhas(true); guardarCedo();
     if (popupPedido) { tarefas.abrirPopup(abrirId, popupPedido); popupPedido = 0; }
     apresentar();
   } catch (e) { aberturaFalhou = true; avisar(e.message); }
@@ -5035,13 +5035,15 @@ function pintarEspera() {
   faixa.replaceChildren(icone, texto, cancelar);
 }
 // Opening a chat: the server says whether it waits (also after a reload or from another device).
+// The ?abrir= read already brought it, so opening that chat asks nothing more.
 function lerEspera(id) {
-  pedir(`/api/conversas?id=${encodeURIComponent(id)}`).then(r => {
-    const e = r.conversa?.espera;
-    if (e) esperaAtual = { conversa: id, retomarEm: e.retomarEm, deNovo: e.deNovo === true };
-    else if (esperaAtual?.conversa === id) esperaAtual = null;
-    if (conversa === id) pintarContinuar();
-  }, () => {});
+  if (esperaNaAbertura?.id === id.toLowerCase()) { const { espera } = esperaNaAbertura; esperaNaAbertura = null; return usarEspera(id, espera); }
+  pedir(`/api/conversas?id=${encodeURIComponent(id)}`).then(r => usarEspera(id, r.conversa?.espera), () => {});
+}
+function usarEspera(id, e) {
+  if (e) esperaAtual = { conversa: id, retomarEm: e.retomarEm, deNovo: e.deNovo === true };
+  else if (esperaAtual?.conversa === id) esperaAtual = null;
+  if (conversa === id) pintarContinuar();
 }
 // A new message or another model: the server cancels the wait (server.mjs), and the banner leaves at once.
 function largarEspera(id, { avisar = false } = {}) {
@@ -5059,7 +5061,9 @@ function mostrar(entrada) {
   let divs;
   if (mesma) divs = lendoNoLugar(() => pintarFalas(atuais));
   else { escritas.terminarTudo(); $('conversa').querySelectorAll('.cv-msg, .cv-aprov, .cv-skill, .cv-aviso-motor, .cv-quando').forEach(n => n.remove()); abrindoConversa = true; try { divs = atuais.map(m => desenharSalva(m)); } finally { abrindoConversa = false; } travarPerguntas(); }
-  if (!mesma || esperaAtual?.conversa === entrada.id) lerEspera(entrada.id);
+  // Only a chat whose last question went unanswered can be waiting: the others open without asking (chat-tasks-layout.test.mjs).
+  const semResposta = atuais.at(-1)?.role === 'user' && atuais.at(-1).naoLida === true;
+  if ((!mesma && semResposta) || esperaAtual?.conversa === entrada.id) lerEspera(entrada.id);
   pintarContinuar();
   completarTraces(entrada.id);
   agendarSkills();
