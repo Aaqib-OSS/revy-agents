@@ -12,7 +12,7 @@ import { nomeDoTipo, PRIMEIROS } from "../../site/public/agent-form.mjs";
 
 test("lerModelos returns engine models, and each passes validarAgente", () => {
   const m = lerModelos();
-  assert.deepEqual(m.map((x) => x.id).sort(), ["anuncios", "apresentacoes", "atendimento", "cardapio", "contas-do-mes", "contratos", "instagram", "lembretes", "nutricionista", "pesquisador", "planilhas", "professor", "propostas", "reunioes", "secretaria", "tarefas", "vagas", "viagens"]);
+  assert.deepEqual(m.map((x) => x.id).sort(), ["anuncios", "apresentacoes", "atendimento", "book-club", "cardapio", "contas-do-mes", "contratos", "instagram", "lembretes", "nutricionista", "pesquisador", "planilhas", "professor", "propostas", "reunioes", "secretaria", "tarefas", "vagas", "viagens"]);
   for (const x of m) assert.doesNotThrow(() => validarAgente({ nome: x.nome, personagem: x.personagem, faz: x.faz, instrucoes: x.instrucoes, contas: x.contas }));
   const s = modeloPorId("secretaria");
   assert.deepEqual(s.contas, ["gmail", "googlecalendar"]);
@@ -136,4 +136,17 @@ test("every model has English, with same id, accounts and time; language without
   }
   assert.deepEqual(lerModelos(undefined, "xx"), pt);
   assert.equal(modeloPorId("secretaria", undefined, "en").rotina.pedido, "Morning summary");
+});
+
+
+test("book-club is a bilingual template with no connected accounts or routine", () => {
+  for (const language of ["pt", "en"]) {
+    const model = modeloPorId("book-club", undefined, language);
+    assert.equal(model.personagem, "ideias");
+    assert.deepEqual(model.contas, []);
+    assert.equal(model.aprende, true);
+    assert.equal(model.rotina, undefined);
+    assert.ok(model.nome.length <= 40 && model.faz.length <= 160 && model.instrucoes.length <= 4000);
+  }
+  assert.doesNotMatch(modeloPorId("book-club", undefined, "en").instrucoes, /[^\x00-\x7f]/);
 });
