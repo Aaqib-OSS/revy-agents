@@ -138,42 +138,18 @@ test("every model has English, with same id, accounts and time; language without
   assert.equal(modeloPorId("secretaria", undefined, "en").rotina.pedido, "Morning summary");
 });
 
-test("release notes: learns tone without connected accounts or a routine", () => {
-  for (const language of ["pt", "en"]) {
-    const model = modeloPorId("release-notes", undefined, language);
-    assert.equal(model.personagem, "trabalho");
-
-test("language-practice is a bilingual template with no connected accounts or routine", () => {
-  for (const language of ["pt", "en"]) {
-    const model = modeloPorId("language-practice", undefined, language);
-    assert.equal(model.personagem, "professor");
-
-test("game-master is a bilingual template with no connected accounts or routine", () => {
-  for (const language of ["pt", "en"]) {
-    const model = modeloPorId("game-master", undefined, language);
-    assert.equal(model.personagem, "ideias");
-
-test("home-maintenance is a bilingual template with no connected accounts or routine", () => {
-  for (const language of ["pt", "en"]) {
-    const model = modeloPorId("home-maintenance", undefined, language);
-    assert.equal(model.personagem, "economias");
-
-test("book-club is a bilingual template with no connected accounts or routine", () => {
-  for (const language of ["pt", "en"]) {
-    const model = modeloPorId("book-club", undefined, language);
-    assert.equal(model.personagem, "ideias");
-    assert.deepEqual(model.contas, []);
-    assert.equal(model.aprende, true);
-    assert.equal(model.rotina, undefined);
-    assert.ok(model.nome.length <= 40 && model.faz.length <= 160 && model.instrucoes.length <= 4000);
+test("everyday templates: own character, learns, no connected accounts or routine, in both languages", () => {
+  const characters = { "release-notes": "releases", "language-practice": "languages", "game-master": "games", "home-maintenance": "home", "book-club": "books" };
+  for (const [id, character] of Object.entries(characters)) {
+    for (const language of ["pt", "en"]) {
+      const model = modeloPorId(id, undefined, language);
+      assert.equal(model.personagem, character);
+      assert.deepEqual(model.contas, []);
+      assert.equal(model.aprende, true);
+      assert.equal(model.rotina, undefined);
+      assert.ok(model.nome.length <= 40 && model.faz.length <= 160 && model.instrucoes.length <= 4000);
+    }
+    assert.doesNotMatch(modeloPorId(id, undefined, "en").instrucoes, /[^\x00-\x7f]/);
   }
   assert.match(modeloPorId("release-notes", undefined, "en").instrucoes, /Never publish, tag, commit or comment/);
-
-  assert.doesNotMatch(modeloPorId("language-practice", undefined, "en").instrucoes, /[^\x00-\x7f]/);
-
-  assert.doesNotMatch(modeloPorId("game-master", undefined, "en").instrucoes, /[^\x00-\x7f]/);
-
-  assert.doesNotMatch(modeloPorId("home-maintenance", undefined, "en").instrucoes, /[^\x00-\x7f]/);
-
-  assert.doesNotMatch(modeloPorId("book-club", undefined, "en").instrucoes, /[^\x00-\x7f]/);
 });

@@ -8,6 +8,7 @@ export const NOMES_DOS_PERSONAGENS = {
   revy: tx('Preto com a luzinha'), carreira: tx('Azul de gravata'), trabalho: tx('Laranja com o notebook'), financas: tx('Verde com a moeda'), prospeccao: tx('Roxo com o binóculo'),
   ideias: tx('Preto com a lâmpada'), atendimento: tx('Azul com o balão de conversa'), agenda: tx('Turquesa com o calendário'), vendas: tx('Verde com o gráfico'), divulgacao: tx('Roxo com o megafone'),
   saude: tx('Verde-limão com a maçã'), professor: tx('Vermelho com o livro'), advogado: tx('Vinho com a balança'), medico: tx('Branco com o estetoscópio'), chef: tx('Creme com a colher de pau'), viagem: tx('Turquesa com a mala'), designer: tx('Rosa com o pincel'), dados: tx('Amarelo com a lupa'), economias: tx('Azul com o cofrinho'),
+  releases: tx('Cinza com a lista'), languages: tx('Verde-água com o fone'), games: tx('Carmim com o dado'), home: tx('Marrom com o capacete'), books: tx('Lilás com o livro'),
 };
 // The templates of the two special agent types, only with the type module on; the others come from the server (agent-templates/).
 const MOLDES_DE_TIPO = [
