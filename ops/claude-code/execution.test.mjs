@@ -1042,7 +1042,10 @@ test('run restricted with claude-falso receives restricted argv and environment'
   assert.equal(reg.entrada, 'oi');
   const esperado = ambienteRestrito(process.env, { pasta: dir, configDir });
   // On Windows libuv completes the environment block with these, copied from parent, when missing (none is secret).
-  const doLibuv = process.platform === 'win32' ? ['LOGONSERVER', 'SYSTEMDRIVE', 'USERDOMAIN', 'USERNAME'] : [];
+  // Inside the desktop app, `node` is the app: its app-node.cjs gives ELECTRON_RUN_AS_NODE and NODE_OPTIONS back to every Node it opens, and
+  // macOS adds __CF_USER_TEXT_ENCODING. Not secrets, and not from rodar.
+  const doApp = process.versions.electron ? ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', '__CF_USER_TEXT_ENCODING'] : [];
+  const doLibuv = [...doApp, ...(process.platform === 'win32' ? ['LOGONSERVER', 'SYSTEMDRIVE', 'USERDOMAIN', 'USERNAME'] : [])];
   assert.deepEqual(Object.keys(reg.ambiente).filter((k) => !doLibuv.includes(k)).sort(), Object.keys(esperado).sort());
   assert.equal(reg.ambiente.HOME, dir); assert.equal(reg.ambiente.CLAUDE_CONFIG_DIR, configDir); assert.equal(reg.ambiente.TZ, 'America/Sao_Paulo');
   for (const k of ['SEGREDO_TESTE', 'GH_TOKEN', 'CLOUDFLARE_API_TOKEN', 'TELEGRAM_BOT_TOKEN', 'BRAIN_DB_URL', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'FALSO_CLAUDE', 'GH_CONFIG_DIR']) assert.equal(Object.hasOwn(reg.ambiente, k), false, k);
