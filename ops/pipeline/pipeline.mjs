@@ -26,6 +26,9 @@ import { erro, ehObjeto as objeto, gravarAtomico } from "../common/util.mjs";
 import { atPlace, cardsWithDraft, comMensagemPendente, criarCard as novoCard, desfazerResposta, evento, eventos, lerCard, listarCards, lugarNaFila, mudarComAntes, nasceuNoChat, githubRests, reposUsados } from "./cards.mjs";
 import { linkDoCard } from "./notices.mjs";
 import { criarNoAr } from "./live.mjs";
+import { createMainWatch } from "./main-watch.mjs";
+import { openRevertPR, undoBreak } from "./main-undo.mjs";
+import { ambienteDeAutor, identidadeDe } from "../common/identity.mjs";
 import { arquivosQueFalharam, comandoParaRepetir, passouNaRepeticao, rodarNaBase, falhaSoDaBase, newFailures, testesQueFalharam } from "./base.mjs";
 import { outOfMemory } from "../claude-code/scopes.mjs";
 import { bancoDaChecagem, checagemDoBrain, rodarChecagem } from "./check.mjs";
@@ -561,6 +564,8 @@ export function criarEsteira({
   detectar = detectarComandos, fotografar = verTela, vagas = null, vez = null, recursos = medirRecursos, skillsDoMotor = PASTA_SKILLS_DO_MOTOR, matarOrfao = null,
   // This pipeline runs on the person's own computer, away from the server (link/computer.mjs).
   atHome = false,
+  // Opens the PR that undoes a merge that broke main (main-undo.mjs); tests pass a fake one.
+  reverter = openRevertPR,
   waitForGithub = (ms, signal) => sleep(ms, undefined, { signal }).catch(() => {}),
   temporizador = { definir: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, limpar: (t) => clearTimeout(t) },
 }) {
@@ -569,6 +574,8 @@ export function criarEsteira({
   // while the base check runs.
   // Warns when a card's commit entered production; without the deploy reader there is nothing to look at.
   const noAr = deploy ? criarNoAr({ banco, deploy, avisos, agora }) : null;
+  // Watches main for an hour after the Developer's own merge and warns once if it broke (main-watch.mjs); only where the server's gh reads GitHub.
+  const mainWatch = github?.checksDoCommit && !atHome ? createMainWatch({ banco, github, avisos, agora }) : null;
   const vivas = new Map();
   // Stopped cards with a reply in progress: one turn per card, and a message arriving midway waits for it to end.
   const respondendoParado = new Set();
@@ -2900,7 +2907,7 @@ export function criarEsteira({
   async function entrou(card, dados) {
     try { guardarReceita({ raiz, card, codigo: ciclo.estadoDe?.(card.conversa)?.worktree ?? null }); }
     catch (e) { console.error(`esteira: não guardei como abrir o app do card ${card.numero}: ${e?.message ?? e}`); }
-    return anotar(card.numero, "entrou", { commit: dados.commit, repo: card.repo, por: dados.por });
+    return anotar(card.numero, "entrou", { commit: dados.commit, repo: card.repo, por: dados.por, ...(dados.antes && { antes: dados.antes }) });
   }
 
   // A PR closed without merge cancels the card, except when Send to main closed it: during the push (`mandando`) the card is its own, and
@@ -3153,6 +3160,7 @@ export function criarEsteira({
         await vigiarFechadas(t);
         await reabrirAgora();
         await noAr?.olhar();
+        await mainWatch?.look();
         await recuperarPerdidos();
         await despachar(t);
         // Last: the card the watcher returns to the queue waits for the next tick.
@@ -3291,10 +3299,21 @@ export function criarEsteira({
       const c = await mudar(banco, card.numero, await feitoOuConferir(card.numero, `enviado na ${r.main ?? "main"}`), { despacho: card.despacho ?? undefined, de: ["pr-pronta"] });
       if (c) {
         await anotar(card.numero, "main", { main: r.main ?? null, commit: r.commit ?? null, ...(r.aviso && { aviso: r.aviso }) });
-        await entrou(card, { commit: r.commitInteiro ?? null, por: "main" });
+        await entrou(card, { commit: r.commitInteiro ?? null, por: "main", antes: r.antes ?? null });
       }
       return c ?? (await lerCard(banco, card.numero));
     } finally { mandando.delete(card.numero); }
+  }
+  // "Desfazer" after the main watch warned, once the owner confirmed (confirmations.mjs, `reverter-main`): a PR that reverts the merge, never a push to main.
+  async function reverterMain({ numero, entrou } = {}) {
+    const card = Number.isSafeInteger(numero) ? await lerCard(banco, numero) : null;
+    if (!card) throw erro(404, "Card não encontrado.");
+    const abrir = (x) => {
+      let autor;
+      try { autor = ambienteDeAutor(identidadeDe(raiz, x.slug)); } catch (e) { return { erro: e.message }; }
+      return reverter({ ...x, autor });
+    };
+    return undoBreak({ lidos: await eventos(banco, card.numero), entrou, card, alcanceDe: (slug) => alcanceDoRepo(slug, agora()), abrir, anotar: (tipo, dados) => anotar(card.numero, tipo, dados) });
   }
   // May this PR go to main now? Throws the refusal; returns the conflict read ("limpo", or "conflito" for the caller to return the card).
   async function conferirEnvio(card, commit) {
@@ -4219,6 +4238,6 @@ export function criarEsteira({
 
   return {
     githubRepos, criarCard, iniciar, concluir, responder, mensagem, passarNaFrente, reordenar, parar, aprovar, pedirMudanca, cancelar, decidirAchado, retomar, tique, vigiarFechadas, vigiarPRs, recuperar,
-    mandarNaMain, arrumarSobras, conferido, trocarNivel, trocarEsforco, trocarConta, atenderComentario, ignorarComentario, comentariosPendentes, ocioso, vivo, segundoPlanoVivo, fase, podeParar, perguntaAberta, naHora, arquivosMudados, adotar, retrato,
+    mandarNaMain, reverterMain, arrumarSobras, conferido, trocarNivel, trocarEsforco, trocarConta, atenderComentario, ignorarComentario, comentariosPendentes, ocioso, vivo, segundoPlanoVivo, fase, podeParar, perguntaAberta, naHora, arquivosMudados, adotar, retrato,
   };
 }
