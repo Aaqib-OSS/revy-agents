@@ -12,7 +12,7 @@ import { nomeDoTipo, PRIMEIROS } from "../../site/public/agent-form.mjs";
 
 test("lerModelos returns engine models, and each passes validarAgente", () => {
   const m = lerModelos();
-  assert.deepEqual(m.map((x) => x.id).sort(), ["anuncios", "apresentacoes", "atendimento", "cardapio", "contas-do-mes", "contratos", "game-master", "instagram", "language-practice", "lembretes", "nutricionista", "pesquisador", "planilhas", "professor", "propostas", "release-notes", "reunioes", "secretaria", "tarefas", "vagas", "viagens"]);
+  assert.deepEqual(m.map((x) => x.id).sort(), ["anuncios", "apresentacoes", "atendimento", "cardapio", "contas-do-mes", "contratos", "game-master", "home-maintenance", "instagram", "language-practice", "lembretes", "nutricionista", "pesquisador", "planilhas", "professor", "propostas", "release-notes", "reunioes", "secretaria", "tarefas", "vagas", "viagens"]);
   for (const x of m) assert.doesNotThrow(() => validarAgente({ nome: x.nome, personagem: x.personagem, faz: x.faz, instrucoes: x.instrucoes, contas: x.contas }));
   const s = modeloPorId("secretaria");
   assert.deepEqual(s.contas, ["gmail", "googlecalendar"]);
@@ -152,6 +152,11 @@ test("game-master is a bilingual template with no connected accounts or routine"
   for (const language of ["pt", "en"]) {
     const model = modeloPorId("game-master", undefined, language);
     assert.equal(model.personagem, "ideias");
+
+test("home-maintenance is a bilingual template with no connected accounts or routine", () => {
+  for (const language of ["pt", "en"]) {
+    const model = modeloPorId("home-maintenance", undefined, language);
+    assert.equal(model.personagem, "economias");
     assert.deepEqual(model.contas, []);
     assert.equal(model.aprende, true);
     assert.equal(model.rotina, undefined);
@@ -162,4 +167,6 @@ test("game-master is a bilingual template with no connected accounts or routine"
   assert.doesNotMatch(modeloPorId("language-practice", undefined, "en").instrucoes, /[^\x00-\x7f]/);
 
   assert.doesNotMatch(modeloPorId("game-master", undefined, "en").instrucoes, /[^\x00-\x7f]/);
+
+  assert.doesNotMatch(modeloPorId("home-maintenance", undefined, "en").instrucoes, /[^\x00-\x7f]/);
 });

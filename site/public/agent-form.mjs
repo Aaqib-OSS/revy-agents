@@ -17,7 +17,7 @@ const MOLDES_DE_TIPO = [
   { id: 'open-source', tipo: 'open-source', personagem: 'medico', nome: tx('Cuida do GitHub'), faz: tx('Responde issues e revisa pull requests de um repositório do GitHub.'), instrucoes: '', contas: [], aprende: false },
 ];
 // First the special types, then what serves anyone day to day without connecting anything (or almost), and last what is work related.
-export const PRIMEIROS = ['desenvolvedor', 'prospeccao', 'open-source', 'nutricionista', 'secretaria', 'lembretes', 'contas-do-mes', 'cardapio', 'pesquisador', 'professor', 'language-practice', 'viagens', 'vagas', 'contratos',
+export const PRIMEIROS = ['desenvolvedor', 'prospeccao', 'open-source', 'nutricionista', 'secretaria', 'lembretes', 'home-maintenance', 'contas-do-mes', 'cardapio', 'pesquisador', 'professor', 'language-practice', 'viagens', 'vagas', 'contratos',
   'atendimento', 'planilhas', 'tarefas', 'game-master', 'propostas', 'reunioes', 'apresentacoes', 'release-notes', 'instagram', 'anuncios'];
 // The Templates list of New agent, in the PRIMEIROS order; what is not in it goes to the end, in server order.
 export function moldesDoNovo(opcoes) {
