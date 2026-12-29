@@ -12,6 +12,14 @@ export function horaDaVolta(ms, { idioma = 'pt', fuso } = {}) {
   return `${Number(p.day)} ${MESES[Number(p.month) - 1]}, ${Number(p.hour)}h${p.minute === '00' ? '' : p.minute}`;
 }
 
+// The short hour on the sidebar row: "16h", "16h30"; in English "4 PM".
+export function horaCurta(ms, { idioma = 'pt', fuso } = {}) {
+  const d = new Date(ms);
+  if (idioma === 'en') return new Intl.DateTimeFormat('en-US', { timeZone: fuso, hour: 'numeric', minute: '2-digit' }).format(d).replace(':00', '');
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: fuso, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${Number(p.hour)}h${p.minute === '00' ? '' : p.minute}`;
+}
+
 // The button only shows on a limit the server said can be waited for, while its reset time has not passed.
 export const podeEsperarAte = (pergunta, agora = Date.now()) => (Number.isFinite(pergunta?.voltaEm) && pergunta.voltaEm > agora ? pergunta.voltaEm : null);
 

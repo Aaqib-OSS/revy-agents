@@ -31,3 +31,11 @@ test('every wait text has its English', () => {
     'A conversa {0} já está esperando o limite voltar. Só uma conversa espera por vez: se esta esperar, aquela para de esperar.',
     'Outra conversa já está esperando o limite voltar. Só uma conversa espera por vez: se esta esperar, aquela para de esperar.']) assert.ok(en[k], k);
 });
+
+test('horaCurta: the short hour of the sidebar row', async () => {
+  const { horaCurta } = await import('./chat-wait.mjs');
+  const fuso = 'America/Sao_Paulo';
+  assert.equal(horaCurta(Date.UTC(2026, 11, 29, 19, 0), { fuso }), '16h');
+  assert.equal(horaCurta(Date.UTC(2026, 11, 29, 19, 30), { fuso }), '16h30');
+  assert.equal(horaCurta(Date.UTC(2026, 11, 29, 19, 0), { idioma: 'en', fuso }), '4 PM');
+});

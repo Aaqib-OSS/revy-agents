@@ -1361,7 +1361,11 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
    banner by the field while waiting. Figtree, the font of the card's design (fonts/OFL-figtree.txt). */
 @font-face{font-family:Figtree;src:url(/fonts/figtree.woff2) format('woff2');font-weight:100 900;font-display:swap}
 .cv-esperar-acoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:calc(8*var(--u))}
-.editor-page .cv-esperar-acoes .cv-continuar-botao,.cv-esperar-outra,.cv-espera{font-family:Figtree,var(--font-body)}
+.editor-page .cv-mandar .cv-continuar-botao,.editor-page .cv-esperar-acoes .cv-continuar-botao,.editor-page .cv-esperar-botao,.cv-esperar-outra,.cv-esperar-outra .cv-continuar-botao,.cv-nao-lida-dica.sem-resposta,.cv-espera,.cv-espera-cancelar,.hist-espera{font-family:Figtree,var(--font-body)}
+.editor-page .cv-esperar-acoes .cv-continuar-botao{padding:0 calc(16*var(--u))}
+.hist-espera{display:inline-flex;align-items:center;gap:.25em}
+.hist-espera svg{width:.95em;height:.95em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media (max-width:760px){.cv-espera-sec{display:none}.cv-esperar-acoes{flex-wrap:nowrap}.editor-page .cv-esperar-acoes .cv-continuar-botao{min-width:0;padding:0 calc(12*var(--u));white-space:nowrap}}
 .editor-page .cv-esperar-acoes .cv-continuar-botao{display:inline-flex;align-items:center;gap:calc(8*var(--u))}
 .editor-page .cv-continuar-botao.secundario{background:var(--raised);border-color:var(--line);color:var(--text)}
 .editor-page .cv-continuar-botao.secundario:hover{background:var(--hover);border-color:var(--line)}
@@ -1374,6 +1378,7 @@ img.cv-previa{height:auto;max-height:calc(360*var(--u));object-fit:contain;backg
 .cv-espera[hidden]{display:none}
 .cv-espera-icone{display:flex;flex:none;color:var(--warn)}
 .cv-espera p{flex:1;min-width:0;margin:0}
+.cv-espera-sec{color:var(--muted)}
 .cv-espera strong{font-weight:600;font-variant-numeric:tabular-nums}
 .cv-espera-cancelar{flex:none;min-height:calc(36*var(--u));padding:0 calc(16*var(--u));border:1px solid transparent;border-radius:calc(8*var(--u));background:none;color:var(--text);font:inherit;font-size:calc(13.5*var(--u));font-weight:600;cursor:pointer}
 .cv-espera-cancelar:hover{background:var(--raised)}

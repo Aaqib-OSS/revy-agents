@@ -33,6 +33,11 @@ export function esperasNoBanco(banco) {
       const { rows: [r] } = await q('select resume_at, again from chat_waits where person = $1 and chat = $2', [pessoa, conversa]);
       return r ? { retomarEm: r.resume_at.getTime(), deNovo: r.again } : null;
     },
+    // The person's one waiting chat (the sidebar shows its clock), or null.
+    async daPessoa(pessoa) {
+      const { rows: [r] } = await q("select chat, resume_at from chat_waits where person = $1 and state = 'waiting'", [pessoa]);
+      return r ? { conversa: r.chat, retomarEm: r.resume_at.getTime() } : null;
+    },
     async tomarVencidas(agora) {
       const { rows } = await q("update chat_waits set state = 'sending' where state = 'waiting' and resume_at <= to_timestamp($1 / 1000.0) returning *", [agora]);
       return rows.map(daLinha);

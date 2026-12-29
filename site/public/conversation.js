@@ -38,7 +38,7 @@ import { ligarSeletor, NOMES_DO_ESFORCO } from './model-picker.mjs';
 import { ligarMenuMais } from './more-menu.mjs';
 import { lidoHa } from './limits-format.mjs';
 import { anelHtml } from './waiting.mjs';
-import { avisoDaOutra, horaDaVolta, podeEsperarAte, textoDaEspera } from './chat-wait.mjs';
+import { avisoDaOutra, horaCurta, horaDaVolta, podeEsperarAte, textoDaEspera } from './chat-wait.mjs';
 import { ligarGaveta } from './settings-drawer.mjs';
 import { corDoAgente } from './drawer-data.mjs';
 import { casarTurnos, mensagemAoVivo, rotuloDoTurno, turnoCortado, turnoGravavel } from './turns.mjs';
@@ -362,7 +362,8 @@ const doChatVivo = id => { const chat = chatDaConversa.get(id); return chat && !
 async function lerHist(doAgente = agenteId, quieto = false, com = doAgente === agenteId ? conversa : null, before = null) {
   try {
     const query = [doAgente && `agente=${encodeURIComponent(doAgente)}`, com && `com=${encodeURIComponent(com)}`, before && `before=${encodeURIComponent(`${before.quando},${before.id}`)}`].filter(Boolean).join('&');
-    const { conversas } = await pedir(`/api/conversas${query && `?${query}`}`), last = conversas.find(e => e?.hasOlder);
+    const { conversas, espera } = await pedir(`/api/conversas${query && `?${query}`}`), last = conversas.find(e => e?.hasOlder);
+    if (espera?.conversa && Number.isFinite(espera.retomarEm) && !esperaAtual) esperaAtual = { conversa: espera.conversa, retomarEm: espera.retomarEm, deNovo: false };
     for (const e of conversas) if (typeof e?.doChat === 'string') chatDaConversa.set(e.id, e.doChat); else chatDaConversa.delete(e?.id);
     const itens = conversas.filter(e => e && typeof e.id === 'string' && Array.isArray(e.mensagens) && !ocultando.has(e.id)).map(({ hasOlder: _, ...e }) => ({ ...e, projeto: typeof e.projeto === 'string' ? e.projeto : undefined }));
     limparErroDoHist(); return { itens, end: last ? { quando: last.quando, id: last.id } : null };
@@ -525,7 +526,14 @@ function pintarHist() {
       const bola = bolinhas.has(e.id) ? bolinhas.get(e.id) : chatsEsperando.has(e.id) ? 'voce' : emCurso.has(e.id) ? 'trabalhando' : null;
       const nota = prontas.has(e.id) ? tx('resposta nova') : falhas.has(e.id) ? tx('não enviada') : '';
       if (zap) meta.append(iconeZap(e.canal));
-      meta.append(elemento('span', hora, 'hist-hora'));
+      if (esperaAtual?.conversa === e.id) {
+        // Waiting for the limit: a small clock and the reset hour take the place of the time (chat-wait.mjs).
+        const relogio = elemento('span', undefined, 'hist-espera');
+        relogio.title = tx('Esperando o limite voltar');
+        relogio.innerHTML = RELOGIO;
+        relogio.append(horaCurta(esperaAtual.retomarEm, { idioma }));
+        meta.append(relogio);
+      } else meta.append(elemento('span', hora, 'hist-hora'));
       abrir.append(elemento('span', e.titulo, 'hist-titulo'), meta);
       abrir.setAttribute('aria-label', [e.titulo, zap && NOME_CANAL[e.canal], bola && BOLINHA[bola], nota, quandoRelativo(e.quando)].filter(Boolean).join(', '));
       abrir.title = nota ? `${e.titulo} (${nota})` : e.titulo;
@@ -5014,13 +5022,17 @@ function perguntarSubstituir(id, pe, acoes, outra) {
   acoes.replaceWith(caixa);
   sim.focus();
 }
+let esperaNaLista = null;
 function pintarEspera() {
+  // The sidebar row of the waiting chat (clock and hour) follows the wait, whichever chat is open.
+  const marca = esperaAtual ? `${esperaAtual.conversa}:${esperaAtual.retomarEm}` : null;
+  if (marca !== esperaNaLista) { esperaNaLista = marca; renderHist(); }
   const faixa = $('espera-limite'), e = esperaAtual?.conversa === conversa ? esperaAtual : null;
   faixa.hidden = !e;
   if (!e) return faixa.replaceChildren();
   const hora = horaDaVolta(e.retomarEm, { idioma }), [antes, depois] = textoDaEspera(e, '\u0001').split('\u0001');
   const texto = elemento('p', antes);
-  texto.append(elemento('strong', hora), depois);
+  texto.append(elemento('strong', hora), elemento('span', depois, 'cv-espera-sec'));
   const cancelar = elemento('button', tx('Cancelar'), 'cv-espera-cancelar');
   cancelar.type = 'button';
   cancelar.addEventListener('click', () => {
