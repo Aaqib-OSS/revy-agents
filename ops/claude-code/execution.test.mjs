@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
 import { argumentos, motivoDaSaida, argumentosRestritos, comandoDoClaude, contextoDoTranscript, usageBefore, matarArvoreDoClaude, pararArvoreDoClaude, reiniciarSondaSystemd, rodar, TOOLS_ROTINA, toolsDoChat } from './execution.mjs';
-import { criarFluxo, fraseDoLimite, rotuloDoClaude, usoDoTranscript } from './stream.mjs';
+import { criarFluxo, fraseDoLimite, podeEsperar, rotuloDoClaude, usoDoTranscript } from './stream.mjs';
 import { ambienteRestrito } from './environment.mjs';
 import { configuracaoRestrita } from './permissions.mjs';
 import { MAX_TEXTO } from '../agent/steps.mjs';
@@ -474,6 +474,15 @@ test('subscription limit: stream keeps type and when it returns, and sentence co
   assert.equal(fraseDoLimite(r.limite), 'O Claude bateu o limite semanal da assinatura. Volta em 4 dez, 19h. Até lá, troque o modelo da conversa.');
   assert.equal(fraseDoLimite({ tipo: 'five_hour', voltaEm: Date.UTC(2026, 11, 3, 18, 30) }), 'O Claude bateu o limite de 5 horas da assinatura. Volta em 3 dez, 15h30. Até lá, troque o modelo da conversa.');
   assert.equal(fraseDoLimite({ tipo: null, voltaEm: null }), 'O Claude bateu o limite de uso da assinatura. Até lá, troque o modelo da conversa.');
+});
+
+test('podeEsperar: only a plain chat whose limit says when it resets', () => {
+  const limite = { tipo: 'seven_day', voltaEm: 1796421600000 };
+  assert.equal(podeEsperar({ limite, card: false, modelo: 'claude-code' }), true);
+  assert.equal(podeEsperar({ limite: { tipo: 'seven_day', voltaEm: null }, card: false, modelo: 'claude-code' }), false);
+  assert.equal(podeEsperar({ limite: null, card: false, modelo: 'claude-code' }), false);
+  assert.equal(podeEsperar({ limite, card: true, modelo: 'claude-code' }), false);
+  assert.equal(podeEsperar({ limite, card: false, modelo: 'claude-code-deepseek' }), false);
 });
 
 test('limit: warning that did not refuse does not count; lone api_error counts', () => {

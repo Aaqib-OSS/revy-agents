@@ -8,7 +8,7 @@ import { anoteiDaSaida, MAX_TEXTO, rotuloDaTool, trilhaDaSaida, usoDe } from "..
 import { nomeDoModelo } from "../agent/helpers.mjs";
 import { semNotaDaResposta } from "../agent/agent-speech.mjs";
 import { DO_WHATSAPP } from "../connections/personal-whatsapp/common.mjs";
-import { janelaAteCompactar } from "../agent/model.mjs";
+import { ehClaudeCodeOpencode, janelaAteCompactar } from "../agent/model.mjs";
 import { BUSCAR, USAR } from "../connections/composio-search.mjs";
 import { fuso as fusoDaCasa } from "../common/timezone.mjs";
 
@@ -103,6 +103,10 @@ export function fraseDoLimite({ tipo, voltaEm, conta } = {}, { fuso = fusoDaCasa
   const depois = conta ? "Até lá, troque a conta ou o modelo da conversa." : "Até lá, troque o modelo da conversa.";
   return `O Claude bateu o limite ${TIPOS_DE_LIMITE[tipo] ?? "de uso"} ${onde}.${volta} ${depois}`;
 }
+
+// "Continue when it resets" (issue #158, site/server/chat-wait.mjs): only for a plain chat, on a model with a subscription limit,
+// when Claude said when it resets. A card waits by itself (ops/pipeline/pipeline.mjs, retomarEm).
+export const podeEsperar = ({ limite, card = false, modelo } = {}) => !card && !ehClaudeCodeOpencode(modelo) && Number.isFinite(limite?.voltaEm);
 
 // Tokens the call sent to the model (its context): input + cache read + cache written; 0 without any number.
 const naoNegativo = (v) => (Number.isFinite(v) && v >= 0 ? v : null);

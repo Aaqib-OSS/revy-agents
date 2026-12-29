@@ -58,7 +58,7 @@ import { ambienteDoFilho, somarConfigGit } from '../../ops/claude-code/environme
 import { CLAUDE_TIMEOUT_MS } from '../../ops/routines/constants.mjs';
 import { GH_TOKEN_SHAPE } from '../../ops/routines/github.mjs';
 import { raizDoMotor } from '../../ops/common/roots.mjs';
-import { fraseDoLimite, criarFluxo } from '../../ops/claude-code/stream.mjs';
+import { fraseDoLimite, criarFluxo, podeEsperar } from '../../ops/claude-code/stream.mjs';
 import { criarVagas } from '../../ops/claude-code/slots.mjs';
 import { criarFalhas } from './failures.mjs';
 import { criarUsoRecente } from './usage-reading.mjs';
@@ -327,6 +327,7 @@ export function criarClaudeCode({ raiz, env = process.env, aoPasso = null, estad
     const chave = deepseek ? chaveDoOpencode() : null;
     if (deepseek && !chave) return { semChave: true };
     const daConta = deepseek ? null : conta;
+    const fraseDaConta = (limite) => fraseDoLimite(ligado() && daConta ? { ...limite, conta: daConta } : limite);
     return {
       deepseek, conta: daConta, versao: versaoDoClaude(modelo)?.versao ?? null,
       preparar: () => {
@@ -335,7 +336,9 @@ export function criarClaudeCode({ raiz, env = process.env, aoPasso = null, estad
       },
       // The window usage is only kept with accounts on: off, no new file.
       guardarUso: (janelas) => { if (janelas && ligado() && daConta) limites.gravar(raiz, daConta, janelas, agora()); },
-      fraseDaConta: (limite) => fraseDoLimite(ligado() && daConta ? { ...limite, conta: daConta } : limite),
+      fraseDaConta,
+      // The chat's 429: with the reset time, the screen offers "Continue when it resets" (site/server/chat-wait.mjs).
+      limiteDoChat: (limite) => Object.assign(erro(429, fraseDaConta(limite)), podeEsperar({ limite, modelo }) && { voltaEm: limite.voltaEm, podeEsperar: true }),
     };
   }
 
@@ -582,7 +585,7 @@ export function criarClaudeCode({ raiz, env = process.env, aoPasso = null, estad
     // DeepSeek: the OpenCode key in place of login; without account, without subscription limit and with its own folder (accounts.mjs).
     const motor = motorDoTurno({ modelo, conta });
     if (motor.semChave) throw doProduto(503, SEM_CHAVE_DO_DEEPSEEK);
-    const { deepseek, versao, guardarUso, fraseDaConta } = motor;
+    const { deepseek, versao, guardarUso, limiteDoChat } = motor;
     conta = motor.conta;
     if (!deepseek && !contas(raiz).contas.some((c) => c.nome === conta)) throw erro(400, 'Conta do Claude desconhecida.');
     const id = conversa.toLowerCase(), trava = `${pessoa}:${id}`;
@@ -893,7 +896,7 @@ export function criarClaudeCode({ raiz, env = process.env, aoPasso = null, estad
         console.error(`Painel: o Claude Code falhou: ${e?.message ?? e}`);
         if (e?.limite) {
           guardarUso(e.janelas);
-          throw erro(429, fraseDaConta(e.limite));
+          throw limiteDoChat(e.limite);
         }
         const f = await falhaDoClaude(e, { lancou: true, deepseek, conta, modelo, dica: () => login.dica });
         turno.porque(f, e?.message);
@@ -907,7 +910,7 @@ export function criarClaudeCode({ raiz, env = process.env, aoPasso = null, estad
       if (r.erro) {
         if (r.limite) {
           guardarUso(r.janelas);
-          throw erro(429, fraseDaConta(r.limite));
+          throw limiteDoChat(r.limite);
         }
         const f = await falhaDoClaude(r, { lancou: false, deepseek, conta, modelo });
         turno.porque(f, r.erro);

@@ -63,7 +63,7 @@ import { ligarApps } from './pipeline-apps.mjs';
 import { criarRotasEsteira, ligarEsteira, ROTAS_POST_ESTEIRA } from './pipeline.mjs';
 import { CSP_DA_TELA } from '../../ops/pipeline/view-screen.mjs';
 import { criarTarefasDoChat } from './chat-tasks-api.mjs';
-import { tx } from '../../ops/common/text.mjs';
+import { fraseEm, tx } from '../../ops/common/text.mjs';
 import { LIMITE_TAREFAS, ROTA_TAREFAS, chatLigado } from '../../ops/pipeline/tasks-tools.mjs';
 import { criarBuscas } from '../../ops/prospecting/search.mjs';
 import { chegouPorIp, ehDesteComputador, ehLoopbackDireto, ehNomeDaInstalacao } from './loopback.mjs';
@@ -166,6 +166,8 @@ import { gravarAtomico } from '../../ops/common/util.mjs';
 import { criarVersaoEstatica, GUARDAR } from './static-version.mjs';
 import { adiantar } from './page-preload.mjs';
 import { busyChat } from './busy-chat.mjs';
+import { criarEsperas, esperasNoBanco, MANDADA_DE_NOVO } from './chat-wait.mjs';
+import { idiomaDaPessoa } from '../../ops/agent/language.mjs';
 import { comprimivel, criarCompressao, formaAceita } from './compression.mjs';
 
 const PASTA = dirname(fileURLToPath(import.meta.url));
@@ -389,7 +391,7 @@ export function origemDoPainel({ host, dominio, doTunel, portas = null }) {
 
 // `doRoot`: where the owner's terminal leaves the ticket and code in the container, and whose the file must be (ticket.mjs).
 export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid: 0 }, buscarGoogle = (...a) => fetch(...a), autonomia: autonomiaDada = null, telaVps = criarTela(), agora = () => Date.now(), env, version = createVersionCheck({ root: raiz, env: env ?? process.env }), prospeccao = criarProspeccao({ env: env ?? process.env }), canalWhatsapp = criarCanalWhatsapp({ raiz, agora }), agente = criarAgente({ raiz, env }), sincronizar = sincronizarEmFilho, reiniciar = reiniciarServicos, regenerarConfig = null, validador = null, comandoGateway = undefined, esperaPareamentoMs = undefined, buscarMcp = fetch, buscarProvedor = fetch, loginGithub = criarLoginGithub({ env: env ?? process.env }), pausaSync = 1000, periodoVarredura = 60000, buscar, buscarTelegram, telegram = criarTelegram({ raiz, ambiente: env ?? process.env, buscar: buscarTelegram, agora }), audio = { ligado: () => audioLigado(env ?? process.env), transcrever: (dados) => transcrever(dados, { ambiente: env ?? process.env }) }, conferirTelegram = false, conferirWhatsapp = false, retomar = (r, decisao) => retomarNoCanal(raiz, r, decisao), retomarColaborador = (r, decisao) => retomarPedido({ raiz, aprovacao: r, decisao }), estadoOpenClaw, buscarContas, buscarMarcas, buscarFontes, buscarApps = fetch, buscarGithub = fetch, ownersLogin = ownersGithub, banco = bancoPreguicoso({ raiz, env: env ?? process.env }), fila = databaseQueue(typeof banco === 'function' ? banco : async () => banco), conversas = criarConversas(banco), aprovacoes = registroNoBanco(banco), push = criarPush({ raiz, abrirBanco: banco, env: env ?? process.env }), gastos = criarGastos(banco), claudeCode = criarClaudeCode({ raiz, env: env ?? process.env, estadoPassos: () => estadoOpenClaw ?? estadoDoOpenClaw() }), limitesProvedores = criarLimitesProvedores({ raiz, env: env ?? process.env, agora }), sinais = sinaisNoBanco(banco), uso = usoNoBanco(banco), sino = dispensadosNoBanco(typeof banco === 'function' ? banco : async () => banco), ocupacao = null, fontes = criarFontes({ raiz, env: env ?? process.env, buscar: buscarFontes, buscarMarcas: buscarFontes, pausa: buscarFontes ? async () => {} : undefined }),
-  conectarVoz, voz = criarVoz({ env: env ?? process.env, agora, conectar: conectarVoz, ajustes: () => lerVozDoCliente(raiz), panorama: ({ pessoa, camadas }) => iniciarPanorama({ fontes: fontesDaPessoa({ raiz, pessoa, dono: true, env: env ?? process.env }).filter((f) => f.id === 'pessoa' || camadas?.[f.id] !== false) }) }), casaClaude = homedir(), deploy = criarLeitorDoDeploy({ motor: raizDoMotor() }), loginClaude = criarLoginClaude({ home: casaClaude, env: env ?? process.env }), esteira: esteiraInjetada, preferenciasDeAviso: preferenciasInjetadas = null, recomecarSessoes = null, buscasDaProspeccao: buscasInjetadas, conexaoDaProspeccao: conexaoInjetada, acordarDaProspeccao: acordarInjetado, printsDaProspeccao: printsInjetados, turnosDoChat = criarTurnosEmCurso({ pasta: PASTA_DOS_TURNOS(raiz) }), lerGateway = null, pararUnidade = pararScopeDoChat, abortarNoGateway = (t) => abortarTurnoNoGateway({ raiz, entrada: t.entrada ?? t.dono, conversa: t.conversa.toLowerCase(), env: env ?? process.env }), matarOrfao = (t) => matarClaudeOrfao({ pid: t.processo.pid, marca: t.conversa }), esperasDaRetomada = {}, vez = null }) {
+  conectarVoz, voz = criarVoz({ env: env ?? process.env, agora, conectar: conectarVoz, ajustes: () => lerVozDoCliente(raiz), panorama: ({ pessoa, camadas }) => iniciarPanorama({ fontes: fontesDaPessoa({ raiz, pessoa, dono: true, env: env ?? process.env }).filter((f) => f.id === 'pessoa' || camadas?.[f.id] !== false) }) }), casaClaude = homedir(), deploy = criarLeitorDoDeploy({ motor: raizDoMotor() }), loginClaude = criarLoginClaude({ home: casaClaude, env: env ?? process.env }), esteira: esteiraInjetada, preferenciasDeAviso: preferenciasInjetadas = null, recomecarSessoes = null, buscasDaProspeccao: buscasInjetadas, conexaoDaProspeccao: conexaoInjetada, acordarDaProspeccao: acordarInjetado, printsDaProspeccao: printsInjetados, turnosDoChat = criarTurnosEmCurso({ pasta: PASTA_DOS_TURNOS(raiz) }), lerGateway = null, pararUnidade = pararScopeDoChat, abortarNoGateway = (t) => abortarTurnoNoGateway({ raiz, entrada: t.entrada ?? t.dono, conversa: t.conversa.toLowerCase(), env: env ?? process.env }), matarOrfao = (t) => matarClaudeOrfao({ pid: t.processo.pid, marca: t.conversa }), esperasDaRetomada = {}, vez = null, guardadasDoChat = esperasNoBanco(banco) }) {
   // Telegram state for the Health block. Asking the bot costs a network trip, so it stays
   // kept for one minute and is renewed in the background: the dashboard read never waits for it.
   const logosFalhas = new Map(); // catalog app logo that did not come: slug -> time of the attempt
@@ -484,6 +486,24 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
     conversasEmCurso.set(chave, turno);
     return () => { if (conversasEmCurso.get(chave) === turno) conversasEmCurso.delete(chave); };
   };
+  // "Continue when it resets" (chat-wait.mjs, issue #158). The Claude Code turn that hit the limit with a reset time stays here, with
+  // what the resend needs, until the person asks to wait (/api/conversas/esperar) or the conversation moves on. At the time, it goes by
+  // the same path as the restart resume.
+  const limitadas = new Map();
+  const naLingua = (pessoa, frase) => fraseEm(idiomaDaPessoa(raiz, pessoa), frase);
+  const esperasDoChat = criarEsperas({
+    guardadas: guardadasDoChat, agora,
+    rodar: async (t) => {
+      if (retomada.ocupada(t.dono, t.conversa)) throw busyChat(RETOMANDO);
+      const soltar = ocuparConversa(t.dono, t.conversa, t.agente);
+      try { return await durante(() => rodarRetomado(t, { nota: t.nota ?? null })); } finally { soltar(); }
+    },
+    gravar: (t, r) => gravarRetomado(t, { ...r, mensagem: `${naLingua(t.dono, MANDADA_DE_NOVO)}\n\n${r.mensagem ?? ''}` }),
+    anotar: async (t, nota) => {
+      try { await conversas.registrar(t.dono, { id: t.conversa, mensagens: [{ role: 'assistant', texto: naLingua(t.dono, nota) }] }); }
+      catch (e) { console.error(`Painel: a nota da espera não entrou na conversa ${t.conversa}: ${e?.message ?? e}`); }
+    },
+  });
   // What an agent has midway, for delete to wait: an open card of its or a turn (chat, resume, routine, Telegram).
   const trabalhoDoAgente = async (id) => {
     const card = esteiraLigada() ? (await listarCards(bancoEsteira, { agente: id })).find((c) => c.estado !== 'feito' && c.estado !== 'cancelado') : null;
@@ -1482,7 +1502,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
             return json(200,{pendentes:comHorario,multipessoa:true});
           }
         }
-        const rotas = ['/api/version/check','/api/conversas/salvar','/api/conversas/ocultar','/api/conversas/renomear','/api/avisos/lidos','/api/sino/dispensar','/api/sino/desfazer','/api/push/inscrever','/api/push/presenca','/api/avisos/me-avisar','/api/skills/salvar',...(contasClaudeLigado() ? ['/api/skills/conta'] : []),'/api/agente/mensagem','/api/agente/no-meio','/api/agente/cancelar','/api/claude-code/mensagem','/api/claude-code/no-meio','/api/claude-code/na-frente','/api/claude-code/resumir','/api/claude-code/cancelar','/api/claude-code/navegador',...(terminalLigado() ? ['/api/limites/atualizar','/api/limites/menu'] : []),...(contasClaudeLigado() ? ['/api/claude-contas/limites','/api/claude-contas/adicionar','/api/claude-contas/codigo','/api/claude-contas/esperar','/api/claude-contas/renomear','/api/claude-contas/remover'] : []),'/api/agente/resumir','/api/agente/audio','/api/aprovacoes/decidir','/api/arquivos/enviar','/api/fila/aprovar','/api/fila/recusar','/api/canal-whatsapp/ligar','/api/canal-whatsapp/desconectar',...(isAnyWhatsappOn(raiz) ? ['/api/canal-whatsapp/conectar','/api/canal-whatsapp/esperar'] : []),'/api/composio/atualizar','/api/composio/ligar','/api/configuracoes/chave','/api/configuracoes/github/entrar','/api/configuracoes/github/esperar',...(pessoasLigado() ? ['/api/composio/adicionar','/api/composio/renomear','/api/composio/dona'] : []),'/api/fontes/buscar','/api/fontes/entrar','/api/fontes/token','/api/fontes/navegador','/api/fontes/ferramentas','/api/fontes/confirmar','/api/fontes/descartar','/api/fontes/remover',...(coletaFontesLigada(raiz) ? ['/api/fontes/coletar'] : []),'/api/projetos/acesso','/api/projetos/acesso/projeto','/api/projetos/criar','/api/projetos/importar','/api/projetos/salvar','/api/projetos/remover','/api/projetos/restore','/api/projetos/arquivo','/api/projetos/remover-arquivo','/api/projetos/imagem','/api/projetos/remover-imagem',...(memoriaProjetosLigada(raiz) ? ['/api/projetos/fato','/api/projetos/fato-acao'] : []),'/api/projetos/melhorar','/api/rotinas/liberar','/api/rotinas/remover',...(rotinasLigado(raiz) ? ['/api/rotinas/ligar','/api/rotinas/horario'] : []),'/api/skills/remover','/api/skills/revogar-script','/api/pessoas/salvar','/api/pessoas/adicionar','/api/pessoas/edit','/api/pessoas/remove','/api/pessoas/agentes','/api/agentes/melhorar','/api/agentes/criar','/api/agentes/salvar','/api/agentes/parte','/api/agentes/autonomia','/api/agentes/aprende','/api/agentes/cor','/api/agentes/apagar',...(openSourceOn(raiz) ? ['/api/agentes/github-key','/api/agentes/github-key/remove'] : []),'/api/agentes/telegram/conectar','/api/agentes/telegram/desconectar','/api/agentes/telegram/parear','/api/agentes/telegram/parear/esperar','/api/pessoas/timesheet',...(isMultiPersonTelegramOn(raiz) ? ['/api/pessoas/telegram'] : []),'/api/consumo/liberar','/api/ajustes/skill','/api/ajustes/silencio','/api/ajustes/limite','/api/perfil/salvar','/api/perfil/preferencias','/api/perfil/fuso','/api/perfil/foto','/api/perfil/remover-foto','/api/perfil/senha','/api/perfil/google','/api/perfil/google-desligar','/api/perfil/memoria/ensinar','/api/perfil/memoria/editar','/api/perfil/memoria/esquecer',...(esteiraLigada() ? ROTAS_POST_ESTEIRA : []),...(prospeccaoLigada() && ehRotaPostProspeccao(caminho) ? [caminho] : [])];
+        const rotas = ['/api/version/check','/api/conversas/salvar','/api/conversas/ocultar','/api/conversas/renomear','/api/conversas/esperar','/api/conversas/cancelar-espera','/api/avisos/lidos','/api/sino/dispensar','/api/sino/desfazer','/api/push/inscrever','/api/push/presenca','/api/avisos/me-avisar','/api/skills/salvar',...(contasClaudeLigado() ? ['/api/skills/conta'] : []),'/api/agente/mensagem','/api/agente/no-meio','/api/agente/cancelar','/api/claude-code/mensagem','/api/claude-code/no-meio','/api/claude-code/na-frente','/api/claude-code/resumir','/api/claude-code/cancelar','/api/claude-code/navegador',...(terminalLigado() ? ['/api/limites/atualizar','/api/limites/menu'] : []),...(contasClaudeLigado() ? ['/api/claude-contas/limites','/api/claude-contas/adicionar','/api/claude-contas/codigo','/api/claude-contas/esperar','/api/claude-contas/renomear','/api/claude-contas/remover'] : []),'/api/agente/resumir','/api/agente/audio','/api/aprovacoes/decidir','/api/arquivos/enviar','/api/fila/aprovar','/api/fila/recusar','/api/canal-whatsapp/ligar','/api/canal-whatsapp/desconectar',...(isAnyWhatsappOn(raiz) ? ['/api/canal-whatsapp/conectar','/api/canal-whatsapp/esperar'] : []),'/api/composio/atualizar','/api/composio/ligar','/api/configuracoes/chave','/api/configuracoes/github/entrar','/api/configuracoes/github/esperar',...(pessoasLigado() ? ['/api/composio/adicionar','/api/composio/renomear','/api/composio/dona'] : []),'/api/fontes/buscar','/api/fontes/entrar','/api/fontes/token','/api/fontes/navegador','/api/fontes/ferramentas','/api/fontes/confirmar','/api/fontes/descartar','/api/fontes/remover',...(coletaFontesLigada(raiz) ? ['/api/fontes/coletar'] : []),'/api/projetos/acesso','/api/projetos/acesso/projeto','/api/projetos/criar','/api/projetos/importar','/api/projetos/salvar','/api/projetos/remover','/api/projetos/restore','/api/projetos/arquivo','/api/projetos/remover-arquivo','/api/projetos/imagem','/api/projetos/remover-imagem',...(memoriaProjetosLigada(raiz) ? ['/api/projetos/fato','/api/projetos/fato-acao'] : []),'/api/projetos/melhorar','/api/rotinas/liberar','/api/rotinas/remover',...(rotinasLigado(raiz) ? ['/api/rotinas/ligar','/api/rotinas/horario'] : []),'/api/skills/remover','/api/skills/revogar-script','/api/pessoas/salvar','/api/pessoas/adicionar','/api/pessoas/edit','/api/pessoas/remove','/api/pessoas/agentes','/api/agentes/melhorar','/api/agentes/criar','/api/agentes/salvar','/api/agentes/parte','/api/agentes/autonomia','/api/agentes/aprende','/api/agentes/cor','/api/agentes/apagar',...(openSourceOn(raiz) ? ['/api/agentes/github-key','/api/agentes/github-key/remove'] : []),'/api/agentes/telegram/conectar','/api/agentes/telegram/desconectar','/api/agentes/telegram/parear','/api/agentes/telegram/parear/esperar','/api/pessoas/timesheet',...(isMultiPersonTelegramOn(raiz) ? ['/api/pessoas/telegram'] : []),'/api/consumo/liberar','/api/ajustes/skill','/api/ajustes/silencio','/api/ajustes/limite','/api/perfil/salvar','/api/perfil/preferencias','/api/perfil/fuso','/api/perfil/foto','/api/perfil/remover-foto','/api/perfil/senha','/api/perfil/google','/api/perfil/google-desligar','/api/perfil/memoria/ensinar','/api/perfil/memoria/editar','/api/perfil/memoria/esquecer',...(esteiraLigada() ? ROTAS_POST_ESTEIRA : []),...(prospeccaoLigada() && ehRotaPostProspeccao(caminho) ? [caminho] : [])];
         // Voice: the five routes only exist with the module on; off, they fall to the unknown route 404.
         if (vozLigada()) rotas.push(...ROTAS_VOZ);
         if (vozLigada()) rotas.push(ROTA_VOZ_PERFIL);
@@ -1833,6 +1853,19 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
         if (caminho === '/api/conversas/ocultar') return json(200,await conversas.ocultar(dono(),dados.ids));
         // Rename, for any agent's conversation: only the owner. A card conversation keeps the card title (the Board one,
         // the PR's and the notices'): renaming only the conversation would leave two names for the same thing.
+        // "Continue when it resets": only on the person's own conversation, with the message that hit the limit in this dashboard.
+        if (caminho === '/api/conversas/esperar' || caminho === '/api/conversas/cancelar-espera') {
+          if (!ehDono()) throw erro(403,'Só o dono usa o Claude.');
+          if (typeof dados.conversa !== 'string' || !UUID_DA_CONVERSA.test(dados.conversa) || !(await daPessoa(dados.conversa.toLowerCase(), dono()))) return json(404,{erro:'Conversa não encontrada.'});
+          const quem = dono(), id = dados.conversa.toLowerCase(), chave = `${quem}:${id}`;
+          if (caminho === '/api/conversas/cancelar-espera') { await esperasDoChat.cancelar(quem,id); return json(200,{}); }
+          const t = limitadas.get(chave);
+          if (!t) return json(409,{erro:SEM_LIMITE_PARA_ESPERAR});
+          const r = await esperasDoChat.pedir({pessoa:quem,conversa:id,retomarEm:t.voltaEm,turno:t,substituir:dados.substituir === true});
+          if (r.outra) return json(409,{outra:r.outra});
+          limitadas.delete(chave);
+          return json(200,{retomarEm:t.voltaEm,...(r.deixou && {deixouDeEsperar:r.deixou})});
+        }
         if (caminho === '/api/conversas/renomear') {
           if (!ehDono()) throw erro(403,'Só o dono.');
           if (esteiraLigada() && await rotasEsteira.ehDeCard(dados.id)) throw erro(409,'A conversa de um card leva o título do card.');
@@ -2049,6 +2082,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
           // Card conversation: only the pipeline speaks in it (claude-code.mjs also refuses by the cycle mark).
           if (esteiraLigada() && await rotasEsteira.ehDeCard(dados.conversa)) throw erro(409,DO_CARD);
           const quem = dono(), pedidoEm = agora(), conversaDoTurno = typeof dados.conversa === 'string' ? dados.conversa.toLowerCase() : null;
+          // The conversation moved on: a limit from before can no longer be waited for.
+          if (conversaDoTurno) limitadas.delete(`${quem}:${conversaDoTurno}`);
           // With `agente`: the entry comes from the registry; model and effort are the conversation's, as on Revy.
           const motor = await motorDaConversa(dados,quem);
           // The open source agent runs with the model, the effort and the account of its card, whatever the page sent.
@@ -2101,7 +2136,11 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
             await proporDaFala(quem,motor,r.mensagem);
             avisoDeAgente.avisar({pessoa:quem,agente:motor?.agente ?? null,evento:'resposta',titulo:RESPONDEU,conversa:dados.conversa}).catch(() => {});
             return r;
-          }).catch(e => { desfazerApresentacao?.(); throw e; }).finally(() => { if (motor && conversaDoTurno) turnoTerminou(raiz,motor.agente,conversaDoTurno,pedidoEm,agora()); turno?.fechar(); soltarConversa(); });
+          }).catch(e => {
+            desfazerApresentacao?.();
+            if (e?.podeEsperar && turno) { const { id: _id, pid: _pid, v: _v, meio: _meio, processo: _processo, ...t } = turno.dados(); limitadas.set(`${quem}:${conversaDoTurno}`,{...t,voltaEm:e.voltaEm}); }
+            throw e;
+          }).finally(() => { if (motor && conversaDoTurno) turnoTerminou(raiz,motor.agente,conversaDoTurno,pedidoEm,agora()); turno?.fechar(); soltarConversa(); });
           resposta.setHeader('Cache-Control','no-store');
           return json(200,{...r,escolha:{modelo:modeloCC,esforco:dados.esforco ?? null,...(comConta && {conta,...(avisoConta && {avisoConta})})}});
         }
@@ -2315,7 +2354,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
       // Node refuses or leaves the request hanging, and its message is not for the screen.
       if (resposta.headersSent) return resposta.destroy();
       const status = Number.isInteger(falha?.status) && falha.status >= 400 && falha.status <= 599 ? falha.status : null;
-      if (caminho.startsWith('/api/')) return json(status ?? (falha?.code === 'ENOENT' ? 404 : 500),{erro:status ? falha.message : caminho.startsWith('/api/skills') ? 'Não foi possível abrir a skill.' : 'Não foi possível concluir. Tente atualizar.',...(falha?.codigo && {codigo:falha.codigo})});
+      if (caminho.startsWith('/api/')) return json(status ?? (falha?.code === 'ENOENT' ? 404 : 500),{erro:status ? falha.message : caminho.startsWith('/api/skills') ? 'Não foi possível abrir a skill.' : 'Não foi possível concluir. Tente atualizar.',...(falha?.codigo && {codigo:falha.codigo}),...(falha?.podeEsperar && Number.isFinite(falha.voltaEm) && {voltaEm:falha.voltaEm,podeEsperar:true})});
       terminar(status ?? 500, status ? falha.message : 'Não foi possível ler o estado local. Tente atualizar.');
     }
   });
@@ -2367,10 +2406,13 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
   });
   // On start (iniciar), after stopping claude's orphan scopes: resumes the chat turns the previous dashboard left midway.
   servidor.retomarChat = () => retomada.retomar();
+  servidor.esperasDoChat = esperasDoChat;
   return servidor;
 }
 
 const OCUPADA = 'Esta conversa ainda está respondendo. Aguarde ou abra outra.';
+const SEM_LIMITE_PARA_ESPERAR = 'Esta conversa não tem mensagem esperando o limite voltar.';
+const UUID_DA_CONVERSA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RETOMANDO = 'Esta conversa ainda está respondendo: o painel reiniciou e está retomando a resposta. Aguarde.';
 // Stop of a resumed turn still running on the gateway: stopping the CLI scope (agent.mjs) sends SIGTERM to the CLI, which aborts the
 // turn on the gateway. Only the name the dashboard gives (brain-chat-<uuid>), only on linux.
@@ -2434,6 +2476,18 @@ function iniciar() {
       // Common chat turns the restart cut (resume-chat.mjs): after pararEscoposOrfaos, no old claude touches the
       // worktree while the conversation runs again.
       servidor.retomarChat().catch((e) => console.error(`Painel: o chat não retomou: ${e?.message ?? e}`));
+      // Chats waiting for the Claude limit (chat-wait.mjs): a send the restart cut leaves with a note, then the due ones go every 30 s.
+      {
+        let relogioDasEsperas = null, esperasFechadas = false;
+        servidor.on('close', () => { esperasFechadas = true; clearInterval(relogioDasEsperas); });
+        servidor.esperasDoChat.recuperar().catch((e) => console.error(`Painel: as esperas do chat não recuperaram: ${e?.message ?? e}`)).then(() => {
+          if (esperasFechadas) return;
+          const tique = () => servidor.esperasDoChat.tique().catch((e) => console.error(`Painel: as esperas do chat falharam: ${e?.message ?? e}`));
+          tique();
+          relogioDasEsperas = setInterval(tique, 30_000);
+          relogioDasEsperas.unref();
+        });
+      }
       // Claude Code conversation worktrees idle for 7 days leave (the branch stays).
       claudeCode.limpar().catch(() => {});
       setInterval(() => claudeCode.limpar().catch(() => {}), 6 * 3600_000).unref();
