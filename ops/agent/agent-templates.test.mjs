@@ -12,7 +12,7 @@ import { nomeDoTipo, PRIMEIROS } from "../../site/public/agent-form.mjs";
 
 test("lerModelos returns engine models, and each passes validarAgente", () => {
   const m = lerModelos();
-  assert.deepEqual(m.map((x) => x.id).sort(), ["anuncios", "apresentacoes", "atendimento", "cardapio", "contas-do-mes", "contratos", "instagram", "lembretes", "nutricionista", "pesquisador", "planilhas", "professor", "propostas", "release-notes", "reunioes", "secretaria", "tarefas", "vagas", "viagens"]);
+  assert.deepEqual(m.map((x) => x.id).sort(), ["anuncios", "apresentacoes", "atendimento", "cardapio", "contas-do-mes", "contratos", "instagram", "language-practice", "lembretes", "nutricionista", "pesquisador", "planilhas", "professor", "propostas", "release-notes", "reunioes", "secretaria", "tarefas", "vagas", "viagens"]);
   for (const x of m) assert.doesNotThrow(() => validarAgente({ nome: x.nome, personagem: x.personagem, faz: x.faz, instrucoes: x.instrucoes, contas: x.contas }));
   const s = modeloPorId("secretaria");
   assert.deepEqual(s.contas, ["gmail", "googlecalendar"]);
@@ -142,10 +142,17 @@ test("release notes: learns tone without connected accounts or a routine", () =>
   for (const language of ["pt", "en"]) {
     const model = modeloPorId("release-notes", undefined, language);
     assert.equal(model.personagem, "trabalho");
+
+test("language-practice is a bilingual template with no connected accounts or routine", () => {
+  for (const language of ["pt", "en"]) {
+    const model = modeloPorId("language-practice", undefined, language);
+    assert.equal(model.personagem, "professor");
     assert.deepEqual(model.contas, []);
     assert.equal(model.aprende, true);
     assert.equal(model.rotina, undefined);
     assert.ok(model.nome.length <= 40 && model.faz.length <= 160 && model.instrucoes.length <= 4000);
   }
   assert.match(modeloPorId("release-notes", undefined, "en").instrucoes, /Never publish, tag, commit or comment/);
+
+  assert.doesNotMatch(modeloPorId("language-practice", undefined, "en").instrucoes, /[^\x00-\x7f]/);
 });
