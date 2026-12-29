@@ -1,5 +1,5 @@
 // The portable format contains configuration text only, never permissions or state.
-const characters = new Set(["revy", "carreira", "trabalho", "financas", "prospeccao", "ideias", "atendimento", "agenda", "vendas", "divulgacao", "saude", "professor", "advogado", "medico", "chef", "viagem", "designer", "dados", "economias"]);
+const characters = new Set(["revy", "carreira", "trabalho", "financas", "prospeccao", "ideias", "atendimento", "agenda", "vendas", "divulgacao", "saude", "professor", "advogado", "medico", "chef", "viagem", "designer", "dados", "economias", "releases", "languages", "games", "home", "books"]);
 
 function portableFields(agent) {
   if (!agent || typeof agent !== "object" || Array.isArray(agent)) throw new Error("Invalid agent file.");
