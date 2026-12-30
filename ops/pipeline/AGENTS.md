@@ -75,6 +75,20 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - `confirmations.mjs`: o que o chat propõe e só o dono confirma (tabela `esteira_confirmacoes`): grava, mostra (`abertas`), confere se ainda vale
   e cumpre pelas rotas da tela (`decidir`). A tela confirma em `POST /api/esteira/confirmacao { id, sim, conversa }`
   (a conversa aberta tem de ser a da confirmação); o Telegram, no botão (`lerCodigo`).
+- `grant.mjs`: the owner hands named tasks of a chat to the agent until they end (table `chat_grants`, tool `tarefa_cuidar`). The numbers
+  come only from the owner's message of the turn; a vague request becomes the `cuidar-tarefas` confirmation. `canAct` says whether an action
+  on a task is the agent's; cancel, remember and the public release never are. Ends when its tasks end, on `POST /api/esteira/chat/cuidando/parar`
+  or when the owner's whole message is "para"/"stop". The screen reads `GET /api/esteira/chat/cuidando?conversa=`.
+  Inside it the chat tools approve the plan (with the version the agent read), answer, ask for a change and send to main themselves, by the
+  same routes as the owner's tap (`confirmacoes.fazer`, `/api/esteira/main`), and each needs a `motivo`, written as a `decided` event.
+  Creating a repo, undoing, and changing what the owner paused stay the owner's.
+- `wake-up.mjs`: wakes the chat agent for its granted tasks (table `chat_wakeups`). Every 30 s the server reads only the new events of those
+  tasks (`chat_grants.seen`, no model) and queues one row per chat; the row runs as a turn in the same chat with a server-written text and no
+  owner speech (`paraOTurno({ acordar })`). Busy chat: waits. Restart midway: a note, never twice. Model limit: again at the reset. Spending
+  cap: the grant pauses (`paused`) until the owner names the tasks again. When all tasks end, one last wake-up asks for the summary.
+  Inside a grant the agent sends one task per call, and `mainHold` refuses the next while a granted merge has no green `main-watch-end`
+  or main went red after it. The same `volta` origin 3 times on a task since it was handed over, or a send refused for a blocking finding,
+  puts the task in `chat_grants.held` (event `grant-held`): from then on every decision on it is the owner's button again.
 - `plan.mjs`: a lista única do que é o plano na pasta do card (`ARQUIVOS_DO_PLANO` e `anexos/`). O pedido da etapa tira dela os caminhos, e a
   confirmação marca os mesmos arquivos.
 - `owner-plan.mjs`: o que o dono aprova, inteiro (`planoDoDono`): título, pedido com a origem, arquivos, anexos, instruções do projeto, o que ele

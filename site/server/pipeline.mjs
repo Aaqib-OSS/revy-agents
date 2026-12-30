@@ -26,6 +26,7 @@ import { FRASE_DA_ESPERA } from "../../ops/pipeline/heavy-turn.mjs";
 import { caminhosDasTarefas } from "../../ops/pipeline/path.mjs";
 import { acaoDe, avisosDoCard, desdeQuando, papeisDe } from "../../ops/pipeline/chat-conversation.mjs";
 import { criarConfirmacoes, DA_MAIN } from "../../ops/pipeline/confirmations.mjs";
+import { createGrants } from "../../ops/pipeline/grant.mjs";
 import { breakOf, NAO_ACHEI } from "../../ops/pipeline/main-undo.mjs";
 import { relidosDaSeguranca } from "../../ops/pipeline/verification.mjs";
 import { comentariosDoHtml, versaoDoPlano } from "../../ops/pipeline/plan.mjs";
@@ -46,7 +47,7 @@ import { teamKey, teamVersion } from '../public/team-dismiss.mjs';
 export const ROTAS_POST_ESTEIRA = Object.freeze([
   "/api/esteira/criar", "/api/esteira/responder", "/api/esteira/mensagem", "/api/esteira/na-frente", "/api/esteira/parar", "/api/esteira/aprovar", "/api/esteira/mudar",
   "/api/esteira/cancelar", "/api/esteira/main", "/api/esteira/arrumar", "/api/esteira/decidir", "/api/esteira/retomar",
-  "/api/esteira/comentario", "/api/esteira/nivel", "/api/esteira/conferido", "/api/esteira/publicar", "/api/esteira/esforco", "/api/esteira/conta", "/api/esteira/ordem", "/api/esteira/confirmacao", "/api/esteira/plano-visto", "/api/esteira/main-quebrou",
+  "/api/esteira/comentario", "/api/esteira/nivel", "/api/esteira/conferido", "/api/esteira/publicar", "/api/esteira/esforco", "/api/esteira/conta", "/api/esteira/ordem", "/api/esteira/confirmacao", "/api/esteira/plano-visto", "/api/esteira/main-quebrou", "/api/esteira/chat/cuidando/parar",
   "/api/esteira/computador/pedir", "/api/esteira/computador/remover",
   ...ROTAS_POST_DO_APP,
 ]);
@@ -403,8 +404,10 @@ export function criarRotasEsteira({ raiz, banco, esteira, atHome = null, claudeC
       x.tipo !== "aprovar" || lista.some((c) => c.numero === x.numero) ? x : { ...x, plano: planoNoChat(await lerCard(banco, x.numero), await eventos(banco, x.numero)) })));
     // `agora`: the screen puts the speech that just came from it in time order, and the device clock may be wrong.
     const agora = new Date().toISOString();
+    // The tasks the owner handed to the agent here, for the strip with Stop (chat-grant-strip.mjs); absent without a grant.
+    const cuidando = await cuidandoDe(id.toLowerCase(), dono);
     // `deCard`: the conversation is a card's, with its screen.
-    if (!lista.length) return { agora, tarefas: [], avisos: [], confirmacoes: esperando, ...((await cardDaConversa(banco, id.toLowerCase())) && { deCard: true }) };
+    if (!lista.length) return { agora, tarefas: [], avisos: [], confirmacoes: esperando, ...(cuidando && { cuidando }), ...((await cardDaConversa(banco, id.toLowerCase())) && { deCard: true }) };
     const [lidos, perfis] = await Promise.all([eventosDosCards(banco, lista.map((c) => c.numero), [...DA_LISTA, "fato", "main", "entrou", "no-ar", "leitura-pr"], { manter: ["perguntas", "respostas", "achados", "daSeguranca"] }), historico()]);
     const agentes = lerAgentes(raiz), regras = lerCliente(raiz).esteira, segredos = segredosPadrao(), limpar = (t) => mascarar(String(t), segredos);
     const tarefas = [], avisos = [];
@@ -417,7 +420,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, atHome = null, claudeC
         sobras: sobrasNaTela(c, doCard, agentes[c.agente]?.esteira), travando: c.estado === "travou" && !r.parado ? travandoNaTela(c, await eventos(banco, c.numero)) : null });
       avisos.push(...dela);
     }
-    return { agora, tarefas, avisos: avisos.sort((a, b) => new Date(a.quando) - new Date(b.quando)), confirmacoes: esperando, ...(apps && { apps: await apps.dosCards(lista, dono) }) };
+    return { agora, tarefas, avisos: avisos.sort((a, b) => new Date(a.quando) - new Date(b.quando)), confirmacoes: esperando, ...(cuidando && { cuidando }), ...(apps && { apps: await apps.dosCards(lista, dono) }) };
   }
   // The ready PR for the screen: { prCommit, lida, testes, conflito } and whether "Send to main" shows, the same rule in every place that has the button.
   // `aceitaMain`: does this repo take a direct push. The commit goes back in the tap; the pipeline reads GitHub again there.
@@ -458,8 +461,10 @@ export function criarRotasEsteira({ raiz, banco, esteira, atHome = null, claudeC
     const p = planoDoDono({ raiz, card: c, lidos }), { spec, decisoes } = p.arquivos;
     return { partes: lerTickets(spec ?? "").map(tituloDaEntrega), ...((spec || decisoes) && { versao: versaoDoPlano(p) }) };
   }
+  // The tasks the owner handed to the chat agent (ops/pipeline/grant.mjs).
+  const grants = createGrants({ raiz, banco });
   // What the chat proposed and waits for the owner to confirm. Fulfilling uses the same routes below.
-  const confirmacoes = criarConfirmacoes({ raiz, banco, duvidaDe: async (c) => perguntaDo(c, await eventos(banco, c.numero)), escrever: (...a) => rotas.escrever(...a),
+  const confirmacoes = criarConfirmacoes({ raiz, banco, grants, duvidaDe: async (c) => perguntaDo(c, await eventos(banco, c.numero)), escrever: (...a) => rotas.escrever(...a),
     // Desfazer has no screen route: only a confirmed `reverter-main` reaches it.
     reverterMain: (x) => esteira.reverterMain(x) });
 
@@ -511,7 +516,10 @@ export function criarRotasEsteira({ raiz, banco, esteira, atHome = null, claudeC
     const spec = pasta ? lerArquivo(pasta, "spec.md") : "";
     const respondendo = respondendoAoDono(c, todos);
     const comentarios = await pendentesDe(c.numero);
+    const g = c.origem && !["feito", "cancelado"].includes(c.estado) ? await grants.active(c.origem) : null;
     return {
+      // Looked after by the agent, at the owner's request: since when (grant.mjs). Gone when the grant ends.
+      cuidada: g?.pessoa === c.pessoa && g.tarefas.includes(c.numero) ? { desde: g.concedidaEm } : null,
       // `respondendo`: the ready card is only answering the owner; the screen says "Answering" at the end of the trail, not "Do".
       card: { ...resumo(c, todos, { bloco, perfis: await historico(), spec, comentarios: c.estado === "pr-pronta" ? comentarios : [] }), respondendo },
       etapas: etapasDoCard(c, bloco, gastos, respondendo, todos),
@@ -602,8 +610,19 @@ export function criarRotasEsteira({ raiz, banco, esteira, atHome = null, claudeC
   // An error without status (cycle, gh) becomes 409 with its sentence; those with status (403 of a repo without direct push) pass as they are.
   const como409 = (e) => { throw e?.status ? e : erro(409, mascarar(e?.message ?? "Não consegui concluir.", segredosPadrao())); };
 
+  // The chat's grant, only for the person it belongs to: { cuidando: { id, tarefas, concedidaEm, estado } | null }.
+  async function cuidando(consulta, dono) {
+    const conversa = consulta.get("conversa") ?? "";
+    if (!UUID.test(conversa)) throw erro(400, "Conversa inválida.");
+    return { cuidando: await cuidandoDe(conversa.toLowerCase(), dono) };
+  }
+  async function cuidandoDe(conversa, dono) {
+    const g = await grants.active(conversa);
+    return g && g.pessoa === dono ? grants.ofChat(conversa) : null;
+  }
+
   const rotas = {
-    confirmacoes,
+    confirmacoes, grants,
     /** What the apps the owner requested have to say to the Developer (pipeline-apps.mjs, paraANota). */
     notaDosApps: (cards) => apps?.paraANota(cards) ?? [],
     /** The last plan version the popup showed this person, if it is the current one; otherwise null. */
@@ -677,6 +696,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, atHome = null, claudeC
         return { arquivos: await esteira.arquivosMudados(Number(n)) };
       }
       if (caminho === "/api/esteira/conversa") return conversa(consulta, dono);
+      if (caminho === "/api/esteira/chat/cuidando") return algumChatLigado(raiz) ? cuidando(consulta, dono) : undefined;
       if (caminho === "/api/esteira/contas") return contasDoCard(consulta.get("numero") ?? "", dono);
       if (caminho === "/api/esteira/esperando") return esperando(pessoa);
       // With `agente`, for its chat: `works` (its new tasks go to the computer) and the Claude account signed in there; `fresh=1` asks for it now.
@@ -702,7 +722,7 @@ export function criarRotasEsteira({ raiz, banco, esteira, atHome = null, claudeC
       if (caminho === "/api/esteira/computador/pedir") { if (!atHome) return undefined; return { ticket: atHome.computers.newTicket() }; }
       if (caminho === "/api/esteira/computador/remover") { if (!atHome) return undefined; return { removido: await atHome.remove(String(d.id ?? "")) }; }
       const longe = Number.isSafeInteger(d.numero) ? Boolean((await lerCard(banco, d.numero))?.computer) : emCasa(d.agente);
-      if (!comAcesso(raiz) && !longe && caminho !== "/api/esteira/app/parar") throw erro(409, semAcesso(raiz, env));
+      if (!comAcesso(raiz) && !longe && caminho !== "/api/esteira/app/parar" && caminho !== "/api/esteira/chat/cuidando/parar") throw erro(409, semAcesso(raiz, env));
       // The code is on the other computer, and so is the app.
       if (caminho === "/api/esteira/app/abrir" && longe) throw erro(409, "O código desta tarefa está no seu computador, não no servidor. Abra o projeto por lá.");
       if (ROTAS_POST_DO_APP.includes(caminho)) return pedinte ? apps?.escrever(caminho, d, { dono, pedinte }) : undefined;
@@ -796,6 +816,14 @@ export function criarRotasEsteira({ raiz, banco, esteira, atHome = null, claudeC
         case "/api/esteira/confirmacao": {
           if (!algumChatLigado(raiz)) return undefined;
           return confirmacoes.decidir({ pessoa: dono, id: d.id, sim: d.sim, conversa: d.conversa ?? "" });
+        }
+        // The owner's Stop on the chat strip: the grant ends now, and what it covered is the owner's again.
+        case "/api/esteira/chat/cuidando/parar": {
+          if (!algumChatLigado(raiz)) return undefined;
+          if (typeof d.conversa !== "string" || !UUID.test(d.conversa)) throw erro(400, "Conversa inválida.");
+          const g = await grants.stop({ conversa: d.conversa.toLowerCase(), pessoa: dono, por: "botao" });
+          // `envio`: a send to main that was running, how it ended; the agent's turn that started it also tells it in the chat.
+          return { parou: Boolean(g), cuidando: null, ...(g?.envio && { envio: g.envio }) };
         }
         // The place in the queue: "primeira", "ultima" or { antesDe: <number> }.
         case "/api/esteira/ordem": {
