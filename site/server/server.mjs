@@ -1357,6 +1357,13 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
           // pessoaNome/aprovadorNome: a collaborator request shows people by name, not id.
           if (caminho === '/api/aprovacoes/pendentes') return json(200,{aprovacoes:(await pendentesDaPessoa(aprovacoes,dono(),agora())).map(publicaComReview).map(a=>a.aprovador?{...a,pessoaNome:nomeOuId(a.pessoa),aprovadorNome:nomeOuId(a.aprovador)}:a)});
           // Session person history (ops/company/conversations.mjs), dashboard and Telegram. Database down becomes 503 with the fixed sentence.
+          // One page of messages of the person's conversation (ops/company/conversations.mjs `pagina`): the newest, or ?antes= / ?depois= / ?perto=
+          // a message. Telegram and WhatsApp ones too; deleted or not theirs, 404.
+          if (caminho === '/api/conversas/mensagens') {
+            const busca = new URL(pedido.url,'http://localhost').searchParams, de = (k) => busca.get(k) ?? undefined;
+            const p = await conversas.pagina(dono(),busca.get('id') ?? '',{antes:de('antes'),depois:de('depois'),perto:de('perto'),limite:de('limite')});
+            return p ? json(200,p) : json(404,{erro:'Conversa não encontrada.'});
+          }
           if (caminho === '/api/conversas') {
             // ?agente=<id>: only that agent's conversations (Revy includes the old ones, without agent). Only the owner talks to agents.
             const busca = new URL(pedido.url,'http://localhost').searchParams, agente = busca.get('agente'), umaId = busca.get('id');
@@ -1372,11 +1379,12 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
               return json(200,{conversa:{id:gravada.id ?? umaId.toLowerCase(),...(ehDono() && gravada.agente && {agente:gravada.agente}),...doChat,...(espera && {espera})}});
             }
             // ?com=<conversation>: the one the page has open or a link asks for comes too, even if older than the list.
-            // ?before=<date>,<conversation>: the next page of the list, after the oldest one the page has.
-            const com = busca.get('com'), before = busca.get('before'), qual = {...(com && {com}),...(before !== null && {before})};
+            // ?before=<date>,<conversation>: the next page of the list, after the oldest one the page has. ?leve=1: without messages, except those of the ids in ?mensagens=a,b.
+            // Each message goes with its `mid`: the screen finds this turn's question by it (site/public/reply-arrived.mjs).
+            const com = busca.get('com'), before = busca.get('before'), qual = {mids:true,...(com && {com}),...(before !== null && {before}),...(busca.get('leve') === '1' && {semMensagens:true,comMensagens:(busca.get('mensagens') ?? '').split(',').filter((x) => /^[0-9a-f-]{36}$/i.test(x)).map((x) => x.toLowerCase())})};
             // The chat waiting for the limit rides with the list (not the older pages), so its row can show the clock.
             const esperando = ehDono() && before === null ? await esperasDoChat.daPessoa(dono()).catch(() => null) : null;
-            if (!agente) return json(200,{conversas:Object.keys(qual).length ? await conversas.listar(dono(),qual) : await conversas.listar(dono()),...(esperando && {espera:esperando})});
+            if (!agente) return json(200,{conversas:await conversas.listar(dono(),qual),...(esperando && {espera:esperando})});
             const quem = dono(); if (!ehDono()) throw erro(403,'Só o dono.');
             // With the tasks chat, a task's own conversation born in it is not an item; `com` brings it anyway.
             return json(200,{conversas:await conversas.listar(quem,{agente,...qual,...(esteiraLigada() && chatLigado(raiz,agente) && {semTarefas:true})}),...(esperando && {espera:esperando})});
