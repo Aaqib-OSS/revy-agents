@@ -21,7 +21,16 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - `stages.mjs`: ordem das etapas (`seguinte`), skills de cada uma (`SKILLS_DA_ETAPA`, `skillsDaEtapa` pelo nível), o pedido
   (`pedidoDaEtapa`), a rodada anterior de cada conferência (`rodadaAnterior`) e quando uma etapa está pronta. Funções puras.
   `lerQa` e `lerReview` aceitam deslize de formato: print com `*` casa com os de `prints/`, citado que não existe é ignorado;
-  linha do Review ou da Segurança fora do formato vira achado (bloqueante se diz blocking), sem marcador continua o anterior.
+  o relatório do Review e da Segurança tem os achados em `## Findings` (e `## Security findings`) e o que foi conferido e está certo em
+  `## Checked`, que fica no relatório mas nunca vira achado. Fora do formato, linha que afirma bloqueio (blocking, bloqueante, bloqueia) vira
+  achado bloqueante em qualquer lugar; frase que nega ("No blocking findings", "nada bloqueante", "não bloqueia") nunca bloqueia. Linha com
+  marcador só vira achado pequeno se começa com número ou peso; sem isso é relato. Sem marcador, continua o achado anterior. No formato
+  antigo, sem `## Checked`, depois de `None.` ou de uma linha que abre o conferido (terminada em `:`) o resto é relato, menos achado no
+  formato ou linha que afirma bloqueio; sob uma linha sem marcador que nega bloqueio (depois de `None.`, ou terminada em `:`) ou que,
+  depois de `None.`, nega achado ("no open findings", "não tinha achado aberto"), item
+  de lista que fala da própria leitura (só frases da leitura: "is read as", "counts as", "continua sendo lida", "vira achado", "é descartado",
+  "afirma bloqueio"; nunca uma palavra comum como "still", "test", "line" ou "item") só conta com número ou peso; item que diz que um caso
+  concreto bloqueia ("This one is blocking: the login still accepts any password") continua bloqueante. Na dúvida, bloqueia. Os textos reais que provam isso estão em `fixtures/reviews/`.
 - `verification.mjs`: `oQueFalta` diz, pelos eventos e pelo diff desde cada fecho, quais conferências (Review, Segurança, QA) ainda precisam
   rodar antes da PR deste commit; `alcanca` diz se um diff atinge o que uma conferência olhou. Na dúvida, repete.
 - `resources.mjs`: a memória livre agora (`medirRecursos`: MemAvailable e cgroup no Linux, vm_stat no macOS) e se cabem mais processos (`cabeMais`); com `{ cpu: true }`,
@@ -155,7 +164,11 @@ as perguntas e decide o merge. Ligada por `modulos.desenvolvedor` em `config/cli
 - Os testes de `pipeline.mjs` ficam em `esteira-<tema>.test.mjs`, um arquivo por tema para rodarem lado a lado; o começo do nome é o que faz a checagem
   achá-los. O que mais de um usa fica em `ops/tests/whole-pipeline.mjs`.
 - Relevante é o `blocking` do relatório: o que atrapalha no uso ou é grave, com ou sem critério de aceite (`RELEVANTE`, `stages.mjs`); na Segurança,
-  só a falha com caminho concreto. Ele volta ao Dev sem perguntar, com os pequenos abertos junto, até passar ou bater nos freios. Só com pequenos, não há volta.
+  só a falha com caminho concreto. Só conta o que `lerReview` tira de `## Findings` ou `## Security findings`: o relato de `## Checked`, e
+  a frase que nega bloqueio, não contam, não ganham botão e não voltam ao Dev. Ele volta ao Dev sem perguntar, com os pequenos abertos junto, até passar ou bater nos freios. Só com pequenos, não há volta.
+  Se o Dev volta dessa devolução sem mudar o código e a checagem passa, o freio não trava por essa volta: o lado que bloqueou
+  confere de novo o mesmo código, uma vez por commit (evento `reconferir`, `reconferencia` em `verification.mjs`), com os achados e a última fala do Dev.
+  Sem bloqueante, o card segue e o dono vê que o achado não foi confirmado; com bloqueante, volta ao Dev e os freios valem.
 - Achado pequeno que sobra na PR pronta (`sobrasDaPR`: os não bloqueantes do commit da PR, gravado no evento `pr`, menos os descartados)
   pergunta ao dono, com a lista e uma recomendação (`sobras.itens`): "Mandar na main" (a ida de sempre) ou "Resolver" (`arrumarSobras`, `POST /api/esteira/arrumar { numero, commit }`).
   Resolver é a volta das sobras (`soLeves`): só sai de `pr-pronta` no commit que ele viu (409 se não), uma vez, não conta nos freios e atualiza a
