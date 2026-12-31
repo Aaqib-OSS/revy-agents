@@ -39,7 +39,7 @@ import { criarContasComposio, visiveisPara } from './composio-accounts-api.mjs';
 import { paginaDePrints, CSP_DOS_PRINTS } from './card-screenshots.mjs';
 import { claudeNoChat, lerCliente, moduloLigado } from '../../ops/common/client.mjs';
 import { filaMultipessoa } from '../../ops/company/multiperson-queue.mjs';
-import { isRevyWhatsappOn, isAgentWhatsappOn, isAnyWhatsappOn } from '../../ops/channel/whatsapp.mjs';
+import { isRevyWhatsappOn, isAgentWhatsappOn, isAnyWhatsappOn, whatsappAccount } from '../../ops/channel/whatsapp.mjs';
 import { chamarGateway, criarCanalWhatsapp, TEXTOS as TEXTOS_ZAP } from './whatsapp-channel.mjs';
 import { estadoDoOpenClaw } from '../../ops/operations/spending.mjs';
 import { developerAtHome } from '../../ops/pipeline/link/developer.mjs';
@@ -59,7 +59,7 @@ import { caminhoDaTarefa } from '../../ops/pipeline/path.mjs';
 import { criarLeitorDoDeploy } from '../../ops/operations/deploy-state.mjs';
 import { criarLeitorGitHub } from '../../ops/pipeline/watchdog.mjs';
 import { enviosDoMotor } from '../../ops/approval/engine-sends.mjs';
-import { ligarApps } from './pipeline-apps.mjs';
+import { ligarApps, teamLoginGuide } from './pipeline-apps.mjs';
 import { criarRotasEsteira, ligarEsteira, ROTAS_POST_ESTEIRA } from './pipeline.mjs';
 import { CSP_DA_TELA } from '../../ops/pipeline/view-screen.mjs';
 import { criarTarefasDoChat } from './chat-tasks-api.mjs';
@@ -75,6 +75,12 @@ import { retomarNoCanal } from './resume.mjs';
 import { retomarPedido } from '../../ops/approval/resume-request.mjs';
 import { caminhoDaDecisao, confirmadosSemDono, daConversaDoZap, daSessao, decidir, fraseDaTool, isEngineRequest, lerAprovacao, pendentesDaPessoa, publica, publicaComReview, registroNoBanco, todasDoAgente } from '../../ops/approval/approval.mjs';
 import { criarFontes } from './sources.mjs';
+import { TEAM_LOGIN, createTeamLoginPages } from './team-login.mjs';
+import { createTeamConnections } from './team-connections.mjs';
+import { createPeopleSystems } from './people-systems.mjs';
+import { createTeamAccess } from '../../ops/connections/team-access.mjs';
+import { createTeamLogin } from '../../ops/connections/team-login.mjs';
+import { createTeamConversation } from '../../ops/connections/team-conversation.mjs';
 import { pastaFontes } from '../../ops/connections/source-search.mjs';
 import { definirSenha, lerSenhas, MIN_SENHA, quemEntra } from '../../ops/people/password.mjs';
 import { editarMemoria, ensinarMemoria, esquecerMemoria, listarMemoria } from './owner-memory.mjs';
@@ -136,7 +142,7 @@ import { motorDoAgente, mesmoAgente } from './agent-conversation.mjs';
 import { criarAvisoDeAgente, preferenciasNoBanco, NIVEIS as NIVEIS_DE_AVISO, RESPONDEU, INTERROMPIDA, avisoDaVoz } from '../../ops/operations/agent-notice.mjs';
 import { nomeDaAcao } from '../../ops/approval/autonomy.mjs';
 import { comAutonomia, liberarSempre, mudarAutonomia, naTabela, tirarSempre } from '../../ops/approval/autonomy-database.mjs';
-import { definirCor, idDaEntrada, idValido, lerAgentes, pessoaDaEntrada, REVY, reivindicarApresentacao, devolverApresentacao, concluirApresentacao } from '../../ops/agent/agents.mjs';
+import { botDoAgente, definirCor, idDaEntrada, idValido, lerAgentes, pessoaDaEntrada, REVY, reivindicarApresentacao, devolverApresentacao, concluirApresentacao } from '../../ops/agent/agents.mjs';
 import { pedidoDeApresentacao, comFormatoDoPainel, proporRotinaDaFala, rotinasDoAgente } from './presentation.mjs';
 import { cuidarDasSessoesPeloGateway, entregaDoAmbiente, gerarConfigPeloGatewayAssincrono } from '../../ops/operations/timer.mjs';
 import { criarValidador } from '../../ops/operations/validator.mjs';
@@ -281,6 +287,14 @@ const PUBLICOS = {
   '/icon-512.png': ['icon-512.png', 'image/png'],
   '/icon-maskable.png': ['icon-maskable.png', 'image/png'],
   '/icon-apple.png': ['icon-apple.png', 'image/png'],
+  // The team's login pages load everything from their own path (team-login.mjs).
+  '/team-login/static/page.css': ['team-login/static/page.css', 'text/css; charset=utf-8'],
+  '/team-login/static/page.js': ['team-login/static/page.js', 'text/javascript; charset=utf-8'],
+  '/team-login/static/revy-tokens.css': ['revy-tokens.css', 'text/css; charset=utf-8'],
+  '/team-login/static/manrope.ttf': ['fonts/manrope.ttf', 'font/ttf'],
+  '/team-login/static/sora.ttf': ['fonts/sora.ttf', 'font/ttf'],
+  '/team-login/static/jetbrains-mono.ttf': ['fonts/jetbrains-mono.ttf', 'font/ttf'],
+  '/team-login/static/favicon.svg': ['favicon.svg', 'image/svg+xml'],
 };
 // Addresses from before the English names, still asked for by a tab left open or an app installed on the phone. They answer with the
 // new file, under the new address's rules (session, cache).
@@ -843,6 +857,16 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
   const telasAbertas = new Map();
   const fecharTelas = token => { for (const s of telasAbertas.get(token) ?? []) s.destroy(); telasAbertas.delete(token); };
   const sairDaSessao = token => { sessoes.delete(token); canalWhatsapp.encerrarSessao(token); fecharTelas(token); };
+  const teamAccess = createTeamAccess({ root: raiz, fetch: buscarFontes, now: agora });
+  const teamLogin = createTeamLogin({ root: raiz, access: teamAccess, fetch: buscarFontes, now: agora, domain: dominio });
+  const teamConnections = createTeamConnections({ root: raiz, login: teamLogin, sources: fontes, regenerate: () => regenerar() });
+  // The owner waits for the answer of the channel: longer than the gateway does.
+  const peopleSystems = createPeopleSystems({ root: raiz, access: teamAccess, login: teamLogin, fetch: buscarFontes, conversation: createTeamConversation({ root: raiz, env: env ?? process.env, fetch: buscarFontes, now: agora, waitMs: 60_000 }) });
+  // Whom the chat is with, for the button that goes back to it: the bot's @ or the number.
+  const teamLoginPages = createTeamLoginPages({ root: raiz, login: teamLogin, version: VERSAO, now: agora, contact: async ({ channel, agent }) => (channel === 'whatsapp' ? canalWhatsapp.numberOf(whatsappAccount(agent))
+    : agent === REVY ? (await telegram.estado()).bot : botDoAgente(lerAgentes(raiz)[agent])?.usuario ?? null) });
+  const sweepTeamLogin = setInterval(() => { teamLogin.sweep().catch((e) => console.error(`Painel: os logins vencidos da equipe não foram limpos: ${e.message}`)); }, periodoVarredura);
+  sweepTeamLogin.unref();
   const varrerTelas = setInterval(() => {
     for (const token of [...telasAbertas.keys()]) { const sessao = sessoes.get(token); if (!(sessao?.validade > agora()) || !donoDaSessao(sessao)) fecharTelas(token); }
   }, periodoVarredura);
@@ -908,6 +932,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
         // The service worker goes out with the `?v=` of the sw-cache.js it loads: change one, the other changes, and the browser updates.
         return await terminarArquivo(caminho === '/sw.js' ? VERSAO.marcar(conteudo.toString('utf8'), caminho) : conteudo, PUBLICOS[caminho][1]);
       }
+      if (caminho.startsWith(TEAM_LOGIN)) return caminho.startsWith(`${TEAM_LOGIN}static/`) ? terminar(404, 'Página não encontrada.') : await teamLoginPages({ caminho, consulta, metodo: pedido.method, cookies: pedido.headers.cookie, resposta, terminar });
       // Without session too: the browser fetches it on its own, and the 302 to login became a console warning. It has no data.
       if (caminho === '/especulacao.json' && leitura) {
         resposta.setHeader('Content-Type', 'application/speculationrules+json');
@@ -1128,7 +1153,8 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
           if (caminho === '/api/fontes/retorno') {
             dono();
             const q = new URL(pedido.url,'http://localhost').searchParams;
-            try { return ir(302,'/mapa?fonte=' + await fontes.retorno({code:q.get('code'),state:q.get('state')})); } catch { return ir(302,'/mapa?fonte_erro=1'); }
+            const login = fontes.loginDe(q.get('state'));
+            try { return ir(302,`${login.pagina}?fonte=` + await fontes.retorno({code:q.get('code'),state:q.get('state')})); } catch { return ir(302,`${login.pagina}?fonte_erro=${login.id}`); }
           }
           if (caminho.startsWith('/api/arquivos/')) {
             let nome; try { nome = decodeURIComponent(caminho.slice(14)); } catch { nome = ''; }
@@ -1565,7 +1591,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
             return json(200,{pendentes:comHorario,multipessoa:true});
           }
         }
-        const rotas = ['/api/version/check','/api/conversas/salvar','/api/conversas/ocultar','/api/conversas/renomear','/api/conversas/esperar','/api/conversas/cancelar-espera','/api/avisos/lidos','/api/sino/dispensar','/api/sino/desfazer','/api/push/inscrever','/api/push/presenca','/api/avisos/me-avisar','/api/skills/salvar',...(contasClaudeLigado() ? ['/api/skills/conta'] : []),'/api/agente/mensagem','/api/agente/no-meio','/api/agente/cancelar','/api/claude-code/mensagem','/api/claude-code/no-meio','/api/claude-code/na-frente','/api/claude-code/resumir','/api/claude-code/cancelar','/api/claude-code/navegador',...(terminalLigado() ? ['/api/limites/atualizar','/api/limites/menu'] : []),...(contasClaudeLigado() ? ['/api/claude-contas/limites','/api/claude-contas/adicionar','/api/claude-contas/codigo','/api/claude-contas/esperar','/api/claude-contas/renomear','/api/claude-contas/remover'] : []),'/api/agente/resumir','/api/agente/audio','/api/aprovacoes/decidir','/api/arquivos/enviar','/api/fila/aprovar','/api/fila/recusar','/api/canal-whatsapp/ligar','/api/canal-whatsapp/desconectar',...(isAnyWhatsappOn(raiz) ? ['/api/canal-whatsapp/conectar','/api/canal-whatsapp/esperar'] : []),'/api/composio/atualizar','/api/composio/ligar','/api/configuracoes/chave','/api/configuracoes/github/entrar','/api/configuracoes/github/esperar',...(pessoasLigado() ? ['/api/composio/adicionar','/api/composio/renomear','/api/composio/dona'] : []),'/api/fontes/buscar','/api/fontes/entrar','/api/fontes/token','/api/fontes/navegador','/api/fontes/ferramentas','/api/fontes/confirmar','/api/fontes/descartar','/api/fontes/remover',...(coletaFontesLigada(raiz) ? ['/api/fontes/coletar'] : []),'/api/projetos/acesso','/api/projetos/acesso/projeto','/api/projetos/criar','/api/projetos/importar','/api/projetos/salvar','/api/projetos/remover','/api/projetos/restore','/api/projetos/arquivo','/api/projetos/remover-arquivo','/api/projetos/imagem','/api/projetos/remover-imagem',...(memoriaProjetosLigada(raiz) ? ['/api/projetos/fato','/api/projetos/fato-acao'] : []),'/api/projetos/melhorar','/api/rotinas/liberar','/api/rotinas/remover',...(rotinasLigado(raiz) ? ['/api/rotinas/ligar','/api/rotinas/horario'] : []),'/api/skills/remover','/api/skills/revogar-script','/api/pessoas/salvar','/api/pessoas/adicionar','/api/pessoas/edit','/api/pessoas/remove','/api/pessoas/agentes','/api/agentes/melhorar','/api/agentes/criar','/api/agentes/salvar','/api/agentes/parte','/api/agentes/autonomia','/api/agentes/aprende','/api/agentes/cor','/api/agentes/apagar',...(openSourceOn(raiz) ? ['/api/agentes/github-key','/api/agentes/github-key/remove'] : []),'/api/agentes/telegram/conectar','/api/agentes/telegram/desconectar','/api/agentes/telegram/parear','/api/agentes/telegram/parear/esperar','/api/pessoas/timesheet',...(isMultiPersonTelegramOn(raiz) ? ['/api/pessoas/telegram'] : []),'/api/consumo/liberar','/api/ajustes/skill','/api/ajustes/silencio','/api/ajustes/limite','/api/perfil/salvar','/api/perfil/preferencias','/api/perfil/fuso','/api/perfil/foto','/api/perfil/remover-foto','/api/perfil/senha','/api/perfil/google','/api/perfil/google-desligar','/api/perfil/memoria/ensinar','/api/perfil/memoria/editar','/api/perfil/memoria/esquecer',...(esteiraLigada() ? ROTAS_POST_ESTEIRA : []),...(prospeccaoLigada() && ehRotaPostProspeccao(caminho) ? [caminho] : [])];
+        const rotas = ['/api/version/check','/api/conversas/salvar','/api/conversas/ocultar','/api/conversas/renomear','/api/conversas/esperar','/api/conversas/cancelar-espera','/api/avisos/lidos','/api/sino/dispensar','/api/sino/desfazer','/api/push/inscrever','/api/push/presenca','/api/avisos/me-avisar','/api/skills/salvar',...(contasClaudeLigado() ? ['/api/skills/conta'] : []),'/api/agente/mensagem','/api/agente/no-meio','/api/agente/cancelar','/api/claude-code/mensagem','/api/claude-code/no-meio','/api/claude-code/na-frente','/api/claude-code/resumir','/api/claude-code/cancelar','/api/claude-code/navegador',...(terminalLigado() ? ['/api/limites/atualizar','/api/limites/menu'] : []),...(contasClaudeLigado() ? ['/api/claude-contas/limites','/api/claude-contas/adicionar','/api/claude-contas/codigo','/api/claude-contas/esperar','/api/claude-contas/renomear','/api/claude-contas/remover'] : []),'/api/agente/resumir','/api/agente/audio','/api/aprovacoes/decidir','/api/arquivos/enviar','/api/fila/aprovar','/api/fila/recusar','/api/canal-whatsapp/ligar','/api/canal-whatsapp/desconectar',...(isAnyWhatsappOn(raiz) ? ['/api/canal-whatsapp/conectar','/api/canal-whatsapp/esperar'] : []),'/api/composio/atualizar','/api/composio/ligar','/api/configuracoes/chave','/api/configuracoes/github/entrar','/api/configuracoes/github/esperar',...(pessoasLigado() ? ['/api/composio/adicionar','/api/composio/renomear','/api/composio/dona'] : []),'/api/fontes/buscar','/api/fontes/entrar','/api/fontes/token','/api/fontes/navegador','/api/fontes/ferramentas','/api/fontes/confirmar','/api/fontes/equipe','/api/fontes/descartar','/api/fontes/remover',...(coletaFontesLigada(raiz) ? ['/api/fontes/coletar'] : []),'/api/projetos/acesso','/api/projetos/acesso/projeto','/api/projetos/criar','/api/projetos/importar','/api/projetos/salvar','/api/projetos/remover','/api/projetos/restore','/api/projetos/arquivo','/api/projetos/remover-arquivo','/api/projetos/imagem','/api/projetos/remover-imagem',...(memoriaProjetosLigada(raiz) ? ['/api/projetos/fato','/api/projetos/fato-acao'] : []),'/api/projetos/melhorar','/api/rotinas/liberar','/api/rotinas/remover',...(rotinasLigado(raiz) ? ['/api/rotinas/ligar','/api/rotinas/horario'] : []),'/api/skills/remover','/api/skills/revogar-script','/api/pessoas/salvar','/api/pessoas/adicionar','/api/pessoas/edit','/api/pessoas/remove','/api/pessoas/agentes','/api/pessoas/sistemas/link','/api/pessoas/sistemas/token','/api/pessoas/sistemas/desconectar','/api/agentes/melhorar','/api/agentes/criar','/api/agentes/salvar','/api/agentes/parte','/api/agentes/autonomia','/api/agentes/aprende','/api/agentes/cor','/api/agentes/apagar',...(openSourceOn(raiz) ? ['/api/agentes/github-key','/api/agentes/github-key/remove'] : []),'/api/agentes/telegram/conectar','/api/agentes/telegram/desconectar','/api/agentes/telegram/parear','/api/agentes/telegram/parear/esperar','/api/pessoas/timesheet',...(isMultiPersonTelegramOn(raiz) ? ['/api/pessoas/telegram'] : []),'/api/consumo/liberar','/api/ajustes/skill','/api/ajustes/silencio','/api/ajustes/limite','/api/perfil/salvar','/api/perfil/preferencias','/api/perfil/fuso','/api/perfil/foto','/api/perfil/remover-foto','/api/perfil/senha','/api/perfil/google','/api/perfil/google-desligar','/api/perfil/memoria/ensinar','/api/perfil/memoria/editar','/api/perfil/memoria/esquecer',...(esteiraLigada() ? ROTAS_POST_ESTEIRA : []),...(prospeccaoLigada() && ehRotaPostProspeccao(caminho) ? [caminho] : [])];
         // Voice: the five routes only exist with the module on; off, they fall to the unknown route 404.
         if (vozLigada()) rotas.push(...ROTAS_VOZ);
         if (vozLigada()) rotas.push(ROTA_VOZ_PERFIL);
@@ -1645,10 +1671,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
           if (acao === 'remover') {
             // Disconnected, removing is per app. A per-account request does not become removal of the whole app.
             if (dados.conta !== undefined) throw erro(400,'Remover uma conta só vale com o módulo de pessoas ligado.');
-            const r = await fontes.remover(dados, contasComposio.vistas(), quem);
+            const r = await ((dados.tipo ?? 'oauth') === 'oauth' ? teamConnections.remove(dados) : fontes.remover(dados, contasComposio.vistas(), quem));
             if (r.tipo === 'navegador') return json(200, { ...r, ...(await religarNavegador()) });
             if (dados.tipo === 'composio') contasComposio.estado.lista = salvarContas(raiz, contasComposio.estado.lista.filter(c => c.toolkit !== r.id));
             return json(200, r);
+          }
+          if (acao === 'confirmar' || acao === 'equipe') {
+            const { changed, ...r } = await (acao === 'equipe' ? teamConnections.set(dados) : teamConnections.release(dados));
+            return json(200,{...r,...(changed && {commit:await gravarNoGit(changed)})});
           }
           if (acao === 'navegador') { const r = await fontes.guardarNavegador(dados, quem); return json(200, { ...r, ...(await religarNavegador()) }); }
           // Fact collection (piece 5): only with coletaFontesLigada; the account read is the one chosen in coleta-fontes.json, and only if it belongs to a company owner.
@@ -1663,7 +1693,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
             const { mexidos } = gravarChave(raiz,dados.id,dados.ligada,hojeEmSaoPaulo(agora()));
             return json(200,{ ligada: dados.ligada, ligadaEm: lerChaves(raiz)[dados.id].ligadaEm, commit: await gravarNoGit(mexidos) });
           }
-          return json(200,await ({buscar:fontes.procurar,token:fontes.guardarToken,ferramentas:fontes.ferramentas,confirmar:fontes.confirmar,descartar:fontes.descartar,remover:fontes.remover})[acao](dados));
+          return json(200,await ({buscar:fontes.procurar,token:fontes.guardarToken,ferramentas:fontes.ferramentas,descartar:fontes.descartar,remover:fontes.remover})[acao](dados));
         }
         // "Improve with AI": a new disposable session on the conversation default model; writes no conversation.
         // The text returns for the person to accept or discard; nothing is saved here.
@@ -1788,7 +1818,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
           let teto; try { teto = liberarMais(raiz,pessoa,{modo:dados.modo,usd:Number(dados.usd)},agora()); } catch (e) { throw erro(400,'Valor inválido: use um número entre 0,01 e 1000.'); }
           return json(200,{teto,commit:await gravarNoGit([relativo.tetos])});
         }
-        if (caminho === '/api/pessoas/adicionar') { dono(); const r = await addPerson(raiz,dados,agora()); return json(200,{...r,commit:await gravarNoGit(r.mexidos)}); }
+        if (caminho === '/api/pessoas/adicionar') { dono(); const r = await addPerson(raiz,dados,agora(),peopleSystems.leave); return json(200,{...r,commit:await gravarNoGit(r.mexidos)}); }
         if (caminho === '/api/pessoas/edit') {
           if (!ehDono()) throw erro(403,'Só o dono.'); dono();
           const { mexidos, ...r } = await editPerson({raiz,pessoa:dados.pessoa,nome:dados.nome,celular:dados.celular,regenerar,agora:agora()});
@@ -1796,9 +1826,14 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
         }
         if (caminho === '/api/pessoas/remove') {
           if (!ehDono()) throw erro(403,'Só o dono.'); dono();
-          const { mexidos, ...r } = await removePerson({raiz,pessoa:dados.pessoa,regenerar});
+          const { mexidos, ...r } = await removePerson({raiz,pessoa:dados.pessoa,regenerar,disconnect:peopleSystems.leave});
           await semAvisosDe(r.removed);
           return json(200,{...r,commit:await gravarNoGit(mexidos)});
+        }
+        // Someone's login to the systems the team uses: state and dates come back, never the link or the access.
+        if (caminho.startsWith('/api/pessoas/sistemas/')) {
+          if (!ehDono()) throw erro(403,'Só o dono.'); dono();
+          return json(200,await peopleSystems[caminho.slice(22)](pessoaValida(raiz,dados.pessoa),dados));
         }
         // A person's Telegram id (piece 4): only with telegramMultipessoa, read on each request; only the owner; the id does not go back to the screen.
         if (caminho === '/api/pessoas/telegram') { dono(); if (!ehDono()) throw erro(403,'Só o dono.'); const r = await definirTelegramPelaTela(raiz,dados,{regenerar,agora:agora()}); return json(200,{...r,commit:await gravarNoGit(r.mexidos)}); }
@@ -2327,7 +2362,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
         // Name only of our sources: the others' is what the person connected.
         const daCasa = new Set(['brain', 'modelo', 'navegador']);
         if (Array.isArray(estado.conexoes)) estado.conexoes = estado.conexoes.map((c) => ({ ...c, ...(daCasa.has(c.id) && { nome: traduzirFrase(idioma(), c.nome) }), ...(c.nota && { nota: traduzirFrase(idioma(), c.nota) }) }));
-        return json(200, estado);
+        return json(200, { ...estado, teamLoginGuide: teamLoginGuide(idioma()) });
       }
       const marca = /^\/marcas\/composio\/([a-z0-9_]+)\.svg$/.exec(caminho);
       if (marca) {
@@ -2438,7 +2473,7 @@ export function criarServidor({ raiz, senha, doRoot = { pasta: ROOT_FOLDER, uid:
     telasAbertas.get(token).add(socket);
     socket.once('close', () => { const set = telasAbertas.get(token); set?.delete(socket); if (set?.size === 0) telasAbertas.delete(token); });
   });
-  servidor.on('close', () => clearInterval(varrerTelas));
+  servidor.on('close', () => { clearInterval(varrerTelas); clearInterval(sweepTeamLogin); });
   servidor.apps = appsDoPainel;
   servidor.on('close', () => { appsDoPainel?.encerrar(); atHome?.close(); });
   servidor.esteira = esteira;

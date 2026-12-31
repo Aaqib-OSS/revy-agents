@@ -326,7 +326,7 @@ export default {
     // GitHub in a request passed on: the connection belongs to the one called, but whoever waits for the reply may not see all projects
     // (semGithub, ops/connections/entry-connections.mjs).
     api.on("before_tool_call", async (ev = {}, ctx = {}) => {
-      if (!/^(composio[a-z0-9_-]*__github|github__)/i.test(String(ev?.toolName ?? ""))) return undefined;
+      if (!/^(composio[a-z0-9_-]*__github|github__|team-github-)/i.test(String(ev?.toolName ?? ""))) return undefined;
       try {
         const m = await modulo("connections/entry-connections.mjs"), entrada = String(ctx?.agentId ?? ""), esperando = (await modulo("agent/delegation.mjs")).quemEspera(WORKSPACE, entrada, sessao(ctx ?? {}));
         return m.semGithub(WORKSPACE, esperando ? [...esperando, (await modulo("agent/agents.mjs")).agenteDaEntrada(entrada)] : []) ? { block: true, blockReason: m.SEM_GITHUB } : undefined;
@@ -361,8 +361,8 @@ export default {
     const daChamada = (ctx, ev) => (ev?.toolCallId ? `id:${ev.toolCallId}` : ctx?.runId ? `${ctx.runId}:${ev?.toolName ?? ""}` : null);
     const marcarPassada = (ctx, ev, r) => { const c = daChamada(ctx, ev), passou = r.modo ?? (r.id ? "aprovado" : null); if (!c || !passou) return; barrados.delete(c); if (passadas.size > 500) passadas.delete(passadas.keys().next().value); passadas.set(c, { passou, conta: r.conta?.apelido || r.conta?.id }); };
     const marcarBarrado = (ctx, ev) => { const c = daChamada(ctx, ev); if (c) barrados.add(c); turnos?.barrou(sessao(ctx ?? {}), ev?.toolCallId); };
-    const porteiro = Promise.all([modulo("approval/permissions.mjs"), modulo("people/person.mjs"), modulo("operations/usage-log.mjs"), modulo("common/database.mjs"), modulo("agent/agents.mjs")])
-      .then(([perm, p, u, b, ag]) => ({ ...perm.criarPorteiro({ pessoas: () => p.lerPessoas(WORKSPACE), uso: u.usoNoBanco(b.bancoPreguicoso({ raiz: WORKSPACE, motor: MOTOR })), barrados, passadas }), pessoaDe: (ctx) => pessoaDoCtx(ag, ctx), agenteDe: (ctx) => (typeof ctx?.agentId === "string" ? ag.agenteDaEntrada(ctx.agentId) : undefined) }));
+    const porteiro = Promise.all([modulo("approval/permissions.mjs"), modulo("people/person.mjs"), modulo("operations/usage-log.mjs"), modulo("common/database.mjs"), modulo("agent/agents.mjs"), modulo("connections/integrations.mjs")])
+      .then(([perm, p, u, b, ag, i]) => ({ ...perm.criarPorteiro({ pessoas: () => p.lerPessoas(WORKSPACE), equipe: () => i.teamConnections(WORKSPACE), uso: u.usoNoBanco(b.bancoPreguicoso({ raiz: WORKSPACE, motor: MOTOR })), barrados, passadas }), pessoaDe: (ctx) => pessoaDoCtx(ag, ctx), agenteDe: (ctx) => (typeof ctx?.agentId === "string" ? ag.agenteDaEntrada(ctx.agentId) : undefined) }));
     porteiro.catch((erro) => api.logger?.error?.(`brain-tetos: permissões desligadas, ops/approval/permissions.mjs não carregou (integração fica barrada): ${erro?.message}`));
     api.on("before_tool_call", async (ev = {}, ctx = {}) => {
       let p;
@@ -376,6 +376,31 @@ export default {
       try { await (await porteiro).depois({ agente: (await porteiro).pessoaDe(ctx), toolName: ev.toolName, params: ev.params, error: ev.error, runId: ctx.runId, toolCallId: ev.toolCallId, doAgente: (await porteiro).agenteDe(ctx) }); } catch { /* the usage log is best effort */ }
       return undefined;
     });
+
+    // A connection the team uses, called by someone who has not signed in with their own account (ops/connections/team-conversation.mjs): the link goes
+    // to their private chat, and the call stops here, before the approval: the owner gets no card for what cannot run yet.
+    const teamLogin = modulo("connections/team-conversation.mjs").then((m) => m.createTeamConversation({ root: WORKSPACE, log: (texto) => api.logger?.warn?.(`brain-tetos: ${texto}`) }));
+    teamLogin.catch((erro) => api.logger?.error?.(`brain-tetos: login da equipe desligado, ops/connections/team-conversation.mjs não carregou: ${erro?.message}`));
+    api.on("before_tool_call", async (ev = {}, ctx = {}) => {
+      if (!/^team-.+__/i.test(String(ev.toolName ?? ""))) return undefined;
+      let motivo;
+      try { motivo = await (await teamLogin).missingLogin({ entry: String(ctx.agentId ?? ""), sessionKey: semPessoa(ctx) ? null : ctx.sessionKey, session: sessao(ctx), toolName: ev.toolName }); } catch (erro) {
+        api.logger?.warn?.(`brain-tetos: login da equipe não foi conferido: ${erro?.message}`);
+        motivo = "Não consegui conferir se esta pessoa entrou neste sistema com a própria conta, então não fiz.";
+      }
+      if (!motivo) return undefined;
+      marcarBarrado(ctx, ev);
+      return { block: true, blockReason: motivo };
+    });
+    // The confirmation of that login: read and answered before the model and before the dashboard takes the owner's message (priority 100), because
+    // a code sent from the wrong chat has to be refused there too.
+    api.on("before_agent_reply", async (ev = {}, ctx = {}) => {
+      if (semPessoa(ctx)) return undefined;
+      try {
+        const texto = await (await teamLogin).confirm({ entry: String(ctx.agentId ?? ""), sessionKey: ctx.sessionKey, text: ev.cleanedBody });
+        return texto ? { handled: true, reply: { text: texto } } : undefined;
+      } catch (erro) { api.logger?.warn?.(`brain-tetos: a confirmação do login não foi lida: ${erro?.message}`); return undefined; }
+    }, { priority: 110 });
 
     // For the delegated agent: where Revy's conversation came from (ops/agent/delegation.mjs). Without the module, the request goes on as dashboard.
     const delegacao = modulo("agent/delegation.mjs").catch(() => null);
